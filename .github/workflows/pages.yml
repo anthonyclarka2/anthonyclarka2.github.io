@@ -58,6 +58,8 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      # Deploy runs on a fresh runner and needs the publishing directory.
+      - uses: actions/checkout@v7
       - uses: actions/configure-pages@v6
 
       # path is resolved relative to the workspace root, not the job's
@@ -65,6 +67,8 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: docs
+          # Standard.site verifies the publication via /.well-known/.
+          include-hidden-files: true
 
       - id: deployment
         uses: actions/deploy-pages@v5
