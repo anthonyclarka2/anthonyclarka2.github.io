@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!--
+    Strict Content-Security-Policy (no inline script or style execution):
+    All scripts and styles live in external local files under docs/assets/.
+  -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'none'; font-src 'none'; connect-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Anthony Clark — jarvisclark.com</title>
+  <meta name="description" content="Personal site of Anthony Clark — Sysadmin and DevOps engineer in Basingstoke, UK. Interactive tools, public open source projects, and contact details.">
+  <script src="assets/theme.js"></script>
+  <link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <!-- Inline SVG symbol sprite: decorative pictograms inspired by Semiotic Standard and Copland OS -->
+  <svg class="svg-sprite" aria-hidden="true" focusable="false">
+    <defs>
+      <symbol id="ic-telescope" viewBox="0 0 36 36">
+        <rect x="3" y="3" width="30" height="30" rx="5" fill="none" stroke="currentColor" stroke-width="2.2"/>
+        <circle cx="18" cy="18" r="7.5" fill="none" stroke="currentColor" stroke-width="2"/>
+        <circle cx="18" cy="18" r="2.2" fill="currentColor"/>
+        <path d="M18 6v4M18 26v4M6 18h4M26 18h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="ic-key" viewBox="0 0 36 36">
+        <rect x="3" y="3" width="30" height="30" rx="5" fill="none" stroke="currentColor" stroke-width="2.2"/>
+        <circle cx="13" cy="18" r="4.5" fill="none" stroke="currentColor" stroke-width="2.2"/>
+        <path d="M17.5 18H28M24 18v4M27 18v3" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="ic-book" viewBox="0 0 36 36">
+        <rect x="3" y="3" width="30" height="30" rx="5" fill="none" stroke="currentColor" stroke-width="2.2"/>
+        <path d="M9 11h7a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H9V11zm18 0h-7a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h7V11z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+      </symbol>
+      <symbol id="ic-nodes" viewBox="0 0 36 36">
+        <rect x="3" y="3" width="30" height="30" rx="5" fill="none" stroke="currentColor" stroke-width="2.2"/>
+        <circle cx="11" cy="12" r="2.8" fill="currentColor"/>
+        <circle cx="25" cy="12" r="2.8" fill="none" stroke="currentColor" stroke-width="2"/>
+        <circle cx="18" cy="24" r="2.8" fill="none" stroke="currentColor" stroke-width="2"/>
+        <path d="M13.5 12h8.5M12.5 14.5l4 7M23.5 14.5l-4 7" stroke="currentColor" stroke-width="1.8"/>
+      </symbol>
+      <symbol id="ic-comms" viewBox="0 0 36 36">
+        <rect x="3" y="3" width="30" height="30" rx="5" fill="none" stroke="currentColor" stroke-width="2.2"/>
+        <path d="M9 12h18v12H9z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M9.5 12.5L18 19l8.5-6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+      </symbol>
+    </defs>
+  </svg>
+
+  <div class="page-shell">
+    <header class="topbar">
+      <div class="brand-mark">
+        <span class="prism-pill" aria-hidden="true"></span>
+        <span>jarvisclark.com</span>
+      </div>
+      <nav class="topbar-nav" aria-label="Display and accessibility controls">
+        <button type="button" id="theme-toggle" class="ctrl-btn">Theme: Auto</button>
+        <button type="button" id="a11y-toggle" class="ctrl-btn" aria-pressed="false">Low-Vision Mode</button>
+        <a class="ctrl-link" href="./accessible.html">Plain Accessible Page</a>
+      </nav>
+    </header>
+
+    <main id="main-content" class="bento-grid">
+      <section class="win win-about" aria-labelledby="about-heading">
+        <h2 id="about-heading" class="win-tab tab-citrus">01 · About</h2>
+        <div class="win-card">
+          <div>
+            <h1 class="about-title">Anthony Clark</h1>
+            <p class="about-bio">
+              Sysadmin and DevOps engineer who codes, based in Basingstoke, UK. Currently exploring LLMs
+              and finally building all those curious ideas I've had over the years.
+            </p>
+          </div>
+          <div>
+            <div class="rb-rule" aria-hidden="true"></div>
+            <p class="about-meta">Basingstoke, UK · Neutral warm · Accessible</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="win win-contact" aria-labelledby="contact-heading">
+        <h2 id="contact-heading" class="win-tab tab-blue">02 · Contact</h2>
+        <div class="win-card">
+          <ul class="row-list">
+            <li>
+              <a class="row-link" href="https://github.com/anthonyclarka2" rel="noopener noreferrer">
+                <span class="row-left">
+                  <svg class="ic ic-blue" width="22" height="22" aria-hidden="true"><use href="#ic-comms"/></svg>
+                  <span><span class="row-title">GitHub</span> <span class="row-sub">· @anthonyclarka2</span></span>
+                </span>
+                <span class="row-tag" aria-hidden="true">↗</span>
+              </a>
+            </li>
+            <li>
+              <a class="row-link" href="mailto:anthonyclarka2@gmail.com">
+                <span class="row-left">
+                  <svg class="ic ic-apricot" width="22" height="22" aria-hidden="true"><use href="#ic-comms"/></svg>
+                  <span class="row-title">anthonyclarka2@gmail.com</span>
+                </span>
+                <span class="row-tag" aria-hidden="true">↗</span>
+              </a>
+            </li>
+            <li>
+              <a class="row-link" href="https://bsky.app/profile/zip.mu.social" rel="noopener noreferrer">
+                <span class="row-left">
+                  <svg class="ic ic-sage" width="22" height="22" aria-hidden="true"><use href="#ic-comms"/></svg>
+                  <span><span class="row-title">Bluesky</span> <span class="row-sub">· @zip.mu.social</span></span>
+                </span>
+                <span class="row-tag" aria-hidden="true">↗</span>
+              </a>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="win win-tools" aria-labelledby="tools-heading">
+        <h2 id="tools-heading" class="win-tab tab-apricot">03 · Tools</h2>
+        <div class="win-card">
+          <div class="tool-head">
+            <svg class="ic ic-apricot" width="38" height="38" aria-hidden="true"><use href="#ic-telescope"/></svg>
+            <div>
+              <h3 class="tool-title">Interplanetary Telescope Resolution Calculator</h3>
+              <p class="tool-desc">
+                Compare diffraction-limited resolving power for single dishes and interferometers across solar system distances.
+              </p>
+            </div>
+          </div>
+          <a class="tool-cta" href="./telescope-calculator/">Launch Calculator →</a>
+        </div>
+      </section>
+
+      <section class="win win-oss" aria-labelledby="oss-heading">
+        <h2 id="oss-heading" class="win-tab tab-sage">04 · Open Source</h2>
+        <div class="win-card">
+          <ul class="row-list">
+            <li>
+              <a class="row-link"
+                 href="https://github.com/anthonyclarka2/keytog"
+                 rel="noopener noreferrer"
+                 data-repo-status="true"
+                 data-repo-name="keytog"
+                 data-repo-lang="Rust">
+                <span class="row-left">
+                  <svg class="ic ic-coral" width="22" height="22" aria-hidden="true"><use href="#ic-key"/></svg>
+                  <span><span class="row-title">keytog</span> <span class="row-sub">— ATProto Keybase in Rust.</span></span>
+                </span>
+                <span class="row-tag">Rust</span>
+              </a>
+            </li>
+            <li>
+              <a class="row-link"
+                 href="https://github.com/anthonyclarka2/sothspell"
+                 rel="noopener noreferrer"
+                 data-repo-status="true"
+                 data-repo-name="sothspell"
+                 data-repo-lang="TypeScript">
+                <span class="row-left">
+                  <svg class="ic ic-plum" width="22" height="22" aria-hidden="true"><use href="#ic-book"/></svg>
+                  <span><span class="row-title">sothspell</span> <span class="row-sub">— An LLM-guided and narrated walkthrough of your codebase.</span></span>
+                </span>
+                <span class="row-tag">TS</span>
+              </a>
+            </li>
+            <li>
+              <a class="row-link"
+                 href="https://github.com/anthonyclarka2/example-phase-workflow"
+                 rel="noopener noreferrer"
+                 data-repo-status="true"
+                 data-repo-name="example-phase-workflow"
+                 data-repo-lang="Workflow">
+                <span class="row-left">
+                  <svg class="ic ic-sage" width="22" height="22" aria-hidden="true"><use href="#ic-nodes"/></svg>
+                  <span><span class="row-title">example-phase-workflow</span> <span class="row-sub">— An agentic command and workflow for implementing a phase of a roadmap.</span></span>
+                </span>
+                <span class="row-tag">Flow</span>
+              </a>
+            </li>
+          </ul>
+          <div id="oss-status" class="oss-status" aria-live="polite">
+            Hover or focus a repository to inspect its path.
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <span>Static HTML · Zero trackers · Auto light/dark</span>
+      <a href="./accessible.html">Low-vision &amp; screen-reader plain page</a>
+    </footer>
+  </div>
+
+  <script src="assets/site.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!--
+    Strict Content-Security-Policy for the dedicated accessible page:
+    zero scripts, zero inline styles, external stylesheet only.
+  -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'none'; style-src 'self'; img-src 'none'; font-src 'none'; connect-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Anthony Clark — Accessible Plain Page — jarvisclark.com</title>
+  <meta name="description" content="Low-vision and screen-reader friendly plain HTML version of Anthony Clark's landing page at jarvisclark.com.">
+  <link rel="stylesheet" href="assets/site.css">
+</head>
+<body class="plain-accessible">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <div class="page-shell">
+    <header>
+      <nav class="plain-nav" aria-label="Page navigation">
+        <a href="./index.html">Return to visual version (index.html)</a>
+        <a href="#tools">Tools</a>
+        <a href="#open-source">Open Source</a>
+        <a href="#contact">Contact</a>
+      </nav>
+    </header>
+
+    <main id="main-content">
+      <h1>Anthony Clark</h1>
+      <p>
+        Sysadmin and DevOps engineer who codes, based in Basingstoke, UK. Currently exploring LLMs
+        and finally building all those curious ideas I've had over the years.
+      </p>
+
+      <h2 id="tools">Interactive Tools</h2>
+      <ul>
+        <li>
+          <a href="./telescope-calculator/">Interplanetary Telescope Resolution Calculator</a>
+          — Compare diffraction-limited resolving power for single dishes and interferometers across solar system distances.
+        </li>
+      </ul>
+
+      <h2 id="open-source">Public Open Source Projects</h2>
+      <ul>
+        <li>
+          <a href="https://github.com/anthonyclarka2/keytog" rel="noopener noreferrer">keytog (Rust)</a>
+          — ATProto Keybase in Rust.
+        </li>
+        <li>
+          <a href="https://github.com/anthonyclarka2/sothspell" rel="noopener noreferrer">sothspell (TypeScript)</a>
+          — An LLM-guided and narrated walkthrough of your codebase.
+        </li>
+        <li>
+          <a href="https://github.com/anthonyclarka2/example-phase-workflow" rel="noopener noreferrer">example-phase-workflow (Workflow)</a>
+          — An agentic command and workflow for implementing a phase of a roadmap.
+        </li>
+      </ul>
+
+      <h2 id="contact">Contact</h2>
+      <ul>
+        <li>
+          <a href="https://github.com/anthonyclarka2" rel="noopener noreferrer">GitHub: github.com/anthonyclarka2 (@anthonyclarka2)</a>
+        </li>
+        <li>
+          <a href="mailto:anthonyclarka2@gmail.com">Email: anthonyclarka2@gmail.com</a>
+        </li>
+        <li>
+          <a href="https://bsky.app/profile/zip.mu.social" rel="noopener noreferrer">Bluesky: @zip.mu.social</a>
+        </li>
+      </ul>
+    </main>
+
+    <footer class="site-footer">
+      <span>jarvisclark.com · Basingstoke, UK · Plain accessible HTML (zero JavaScript)</span>
+      <a href="./index.html">Visual version</a>
+    </footer>
+  </div>
+</body>
+</html>
