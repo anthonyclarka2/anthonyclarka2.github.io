@@ -153,6 +153,7 @@ test('both pages share exact required content and exclude unbuilt or removed ite
 
   const forbiddenPatterns = [
     /neutral warm/i,
+    /Hampshire,\s*UK\s*·\s*Accessible/i,
     /docs\.j7k6\.org/i,
     /emacsnavsheet/i,
     /slide-rule/i,
@@ -160,6 +161,11 @@ test('both pages share exact required content and exclude unbuilt or removed ite
     /pq-git/i,
     /PQ tracker/i,
   ];
+
+  assert.match(
+    indexHtml,
+    /<h1 class="about-title">Anthony Clark<\/h1>\s*<div class="rb-rule" aria-hidden="true"><\/div>\s*<p class="about-bio">/
+  );
 
   for (const html of [indexHtml, accessibleHtml]) {
     for (const expected of requiredStrings) {
