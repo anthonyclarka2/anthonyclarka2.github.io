@@ -112,7 +112,7 @@ test('both pages provide semantic landmarks, skip links, accessible SVGs, and sa
 
     // Every external https link must include rel="noopener noreferrer".
     const extLinks = html.match(/<a\s+[^>]*href="https:\/\/[^"]+"[^>]*>/g) || [];
-    assert.equal(extLinks.length, 6);
+    assert.equal(extLinks.length, 8);
     for (const tag of extLinks) {
       assert.match(tag, /rel="noopener noreferrer"/);
     }
@@ -138,10 +138,12 @@ test('both pages share exact required content and exclude unbuilt or removed ite
 
   const requiredStrings = [
     'Anthony Clark',
-    'Basingstoke, UK',
+    "Hello, I'm Anthony. I'm a Sysadmin and DevOps engineer who codes, and I'm based in Hampshire in the UK. I'm currently exploring LLMs and building all those ideas I've had over the years. I'm looking for work, let's connect!",
     'https://github.com/anthonyclarka2',
     'mailto:anthonyclarka2@gmail.com',
     'https://bsky.app/profile/zip.mu.social',
+    'https://www.linkedin.com/in/anthonyclarka2/',
+    'https://sifa.id/p/zip.mu.social',
     './telescope-calculator/',
     'https://github.com/anthonyclarka2/keytog',
     'https://github.com/anthonyclarka2/sothspell',
@@ -150,6 +152,7 @@ test('both pages share exact required content and exclude unbuilt or removed ite
   ];
 
   const forbiddenPatterns = [
+    /neutral warm/i,
     /docs\.j7k6\.org/i,
     /emacsnavsheet/i,
     /slide-rule/i,
