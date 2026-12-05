@@ -65,6 +65,9 @@ test('nextThemeMode cycles auto -> light -> dark -> auto and formatRepoStatus fo
 
   const line = formatRepoStatus('keytog', 'Rust', 'https://github.com/anthonyclarka2/keytog');
   assert.equal(line, 'github.com/anthonyclarka2/keytog — Rust');
+
+  const tangledLine = formatRepoStatus('getael', 'Rust', 'https://tangled.org/zip.mu.social/getael');
+  assert.equal(tangledLine, 'tangled.org/zip.mu.social/getael — Rust');
 });
 
 const fs = require('node:fs');
@@ -109,7 +112,7 @@ test('both pages provide semantic landmarks, skip links, accessible SVGs, and sa
 
     // Every external https link must include rel="noopener noreferrer".
     const extLinks = html.match(/<a\s+[^>]*href="https:\/\/[^"]+"[^>]*>/g) || [];
-    assert.equal(extLinks.length, 5);
+    assert.equal(extLinks.length, 6);
     for (const tag of extLinks) {
       assert.match(tag, /rel="noopener noreferrer"/);
     }
@@ -143,6 +146,7 @@ test('both pages share exact required content and exclude unbuilt or removed ite
     'https://github.com/anthonyclarka2/keytog',
     'https://github.com/anthonyclarka2/sothspell',
     'https://github.com/anthonyclarka2/example-phase-workflow',
+    'https://tangled.org/zip.mu.social/getael',
   ];
 
   const forbiddenPatterns = [
