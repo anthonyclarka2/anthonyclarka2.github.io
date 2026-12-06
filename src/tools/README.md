@@ -1,6 +1,6 @@
 # Interactive Tools & Games Blueprint
 
-New interactive tools and games (including planned `slide-rule` and `pq-git`) live under `src/tools/<slug>/` and stay outside `_site/` until built.
+New interactive tools and games (including planned `slide-rule` and `pq-monitor`) live under `src/tools/<slug>/` and stay outside `_site/` until built.
 
 ## Required Files per Tool
 

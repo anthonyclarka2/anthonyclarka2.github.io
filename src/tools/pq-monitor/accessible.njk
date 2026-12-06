@@ -1,0 +1,228 @@
+---
+layout: layouts/base-accessible.njk
+permalink: /pq-monitor/accessible.html
+assetPrefix: ".."
+footerText: "jarvisclark.com · Hampshire, UK · Plain accessible overview (zero JavaScript)"
+footerLinkHref: ./index.html
+footerLinkLabel: Interactive monitor
+plainNav:
+  - href: ../accessible.html
+    label: Return to accessible home
+  - href: ./index.html
+    label: Launch interactive monitor
+  - href: "#domain-git"
+    label: Git, SSH & YubiKey
+  - href: "#domain-tls"
+    label: TLS / HTTPS
+  - href: "#domain-dns"
+    label: DNS
+  - href: "#domain-email"
+    label: Email
+  - href: "#domain-messaging"
+    label: Messaging & VPNs
+  - href: "#notes"
+    label: Architecture & Notes
+  - href: "#references"
+    label: References
+eleventyComputed:
+  standardSiteEligible: "{{ tools.pqMonitor.standardSiteEligible }}"
+  standardSiteRkey: "{{ tools.pqMonitor.standardSiteRkey }}"
+  pageTitle: "{{ tools.pqMonitor.accessibleTitle }}"
+  pageDescription: "{{ tools.pqMonitor.description }}"
+---
+      <h1>{{ tools.pqMonitor.title }}</h1>
+      <p>{{ tools.pqMonitor.summary }}</p>
+      <p>
+        Last semantic status change: <strong>{{ pqMonitor.lastChanged }}</strong>.
+        Open the <a href="./index.html">interactive monitor</a> for the SVG architecture diagram and optional macOS <code>check-pq.sh</code> local overlay.
+      </p>
+
+      {%- if pqMonitor.domains.git %}
+      <h2 id="domain-git">{{ pqMonitor.domains.git.title }}</h2>
+      <p>{{ pqMonitor.domains.git.description }}</p>
+
+      <h3>Local Components</h3>
+      <ul>
+        {%- for id, comp in pqMonitor.domains.git.components %}
+        <li>
+          <strong>{{ comp.title }}</strong> [{{ comp.verificationMethod }}]:
+          {% if comp.compliant %}Compliant{% else %}Not compliant{% endif %}{% if comp.kex and comp.kex.supported %} ({{ comp.kex.label }}){% endif %} —
+          {{ comp.summary }}
+          <a href="{{ comp.docUrl }}" rel="noopener noreferrer">Docs</a>
+        </li>
+        {%- endfor %}
+      </ul>
+
+      <h3>Remote Git Hosting Providers</h3>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Provider</th>
+            <th scope="col">Commit Verification</th>
+            <th scope="col">git+ssh Auth</th>
+            <th scope="col">SSH Transport KEX</th>
+          </tr>
+        </thead>
+        <tbody>
+          {%- for host in pqMonitor.domains.git.hosts %}
+          <tr>
+            <th scope="row">{{ host.name }} (<code>{{ host.sshHost }}</code>)</th>
+            <td>{% if host.commitVerify.compliant %}Compliant{% else %}Not compliant{% endif %} [{{ host.commitVerify.verificationMethod }}]</td>
+            <td>{% if host.sshAuth.compliant %}Compliant{% else %}Not compliant{% endif %} [{{ host.sshAuth.verificationMethod }}]</td>
+            <td>{% if host.kex and host.kex.supported %}{{ host.kex.label }} ({{ host.kex.algorithms | join(", ") }}){% else %}Classical{% endif %} [{{ host.kex.verificationMethod }}]</td>
+          </tr>
+          {%- endfor %}
+        </tbody>
+      </table>
+      {%- endif %}
+
+      {%- if pqMonitor.domains.tls %}
+      <h2 id="domain-tls">{{ pqMonitor.domains.tls.title }}</h2>
+      <p>{{ pqMonitor.domains.tls.description }}</p>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Endpoint</th>
+            <th scope="col">TLS Version</th>
+            <th scope="col">Negotiated Key Share</th>
+            <th scope="col">PQ KEX</th>
+            <th scope="col">Cert Issuer</th>
+          </tr>
+        </thead>
+        <tbody>
+          {%- for t in pqMonitor.domains.tls.targets %}
+          <tr>
+            <th scope="row">{{ t.name }} (<code>{{ t.host }}</code>) [{{ t.verificationMethod }}]</th>
+            <td>{{ t.tlsVersion }}</td>
+            <td><code>{{ t.selectedGroup }}</code></td>
+            <td>{% if t.pqKexSupported %}Protected{% else %}Classical{% endif %}</td>
+            <td>{{ t.certIssuer }} (<a href="{{ t.docUrl }}" rel="noopener noreferrer">Docs</a>)</td>
+          </tr>
+          {%- endfor %}
+        </tbody>
+      </table>
+      {%- endif %}
+
+      {%- if pqMonitor.domains.dns %}
+      <h2 id="domain-dns">{{ pqMonitor.domains.dns.title }}</h2>
+      <p>{{ pqMonitor.domains.dns.description }}</p>
+      <h3>Encrypted DNS Transport (DoT / DoH)</h3>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Resolver</th>
+            <th scope="col">DoT (853)</th>
+            <th scope="col">DoH (443)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {%- for r in pqMonitor.domains.dns.resolvers %}
+          <tr>
+            <th scope="row">{{ r.name }} [{{ r.verificationMethod }}]</th>
+            <td><code>{{ r.dot.selectedGroup }}</code> ({% if r.dot.pqKexSupported %}PQ KEX{% else %}Classical{% endif %})</td>
+            <td><code>{{ r.doh.selectedGroup }}</code> ({% if r.doh.pqKexSupported %}PQ KEX{% else %}Classical{% endif %})</td>
+          </tr>
+          {%- endfor %}
+        </tbody>
+      </table>
+      <h3>DNSSEC PQ Readiness</h3>
+      <ul>
+        {%- for d in pqMonitor.domains.dns.dnssec %}
+        <li><strong>{{ d.name }}</strong> [{{ d.verificationMethod }}]: {% if d.compliant %}Compliant{% else %}Not compliant{% endif %} — {{ d.summary }} <a href="{{ d.docUrl }}" rel="noopener noreferrer">Docs</a></li>
+        {%- endfor %}
+      </ul>
+      {%- endif %}
+
+      {%- if pqMonitor.domains.email %}
+      <h2 id="domain-email">{{ pqMonitor.domains.email.title }}</h2>
+      <p>{{ pqMonitor.domains.email.description }}</p>
+      <h3>Mail Domain Security Policies</h3>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Provider</th>
+            <th scope="col">Primary MX</th>
+            <th scope="col">MTA-STS</th>
+            <th scope="col">DANE / TLSA</th>
+            <th scope="col">DMARC</th>
+          </tr>
+        </thead>
+        <tbody>
+          {%- for d in pqMonitor.domains.email.domains %}
+          <tr>
+            <th scope="row">{{ d.name }} (<code>{{ d.domain }}</code>)</th>
+            <td><code>{{ d.primaryMx }}</code></td>
+            <td>{% if d.mtaSts %}Yes{% else %}No{% endif %}</td>
+            <td>{% if d.daneTlsa %}Yes{% else %}No{% endif %}</td>
+            <td>{% if d.dmarc %}Yes{% else %}No{% endif %}</td>
+          </tr>
+          {%- endfor %}
+        </tbody>
+      </table>
+      <h3>Submission &amp; IMAPS PQ TLS (465 / 587 / 993)</h3>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Endpoint</th>
+            <th scope="col">Protocol</th>
+            <th scope="col">Negotiated Group</th>
+            <th scope="col">PQ KEX</th>
+          </tr>
+        </thead>
+        <tbody>
+          {%- for ep in pqMonitor.domains.email.endpoints %}
+          <tr>
+            <th scope="row">{{ ep.name }} (<code>{{ ep.host }}:{{ ep.port }}</code>)</th>
+            <td>{{ ep.protocol }}</td>
+            <td><code>{{ ep.selectedGroup }}</code></td>
+            <td>{% if ep.pqKexSupported %}PQ KEX{% else %}Classical{% endif %}</td>
+          </tr>
+          {%- endfor %}
+        </tbody>
+      </table>
+      <h3>End-to-End Email PQC Standards</h3>
+      <ul>
+        {%- for s in pqMonitor.domains.email.standards %}
+        <li><strong>{{ s.name }}</strong> [{{ s.verificationMethod }}]: {{ s.summary }} <a href="{{ s.docUrl }}" rel="noopener noreferrer">Docs</a></li>
+        {%- endfor %}
+      </ul>
+      {%- endif %}
+
+      {%- if pqMonitor.domains.messaging %}
+      <h2 id="domain-messaging">{{ pqMonitor.domains.messaging.title }}</h2>
+      <p>{{ pqMonitor.domains.messaging.description }}</p>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">System</th>
+            <th scope="col">Category</th>
+            <th scope="col">Protocol</th>
+            <th scope="col">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {%- for item in pqMonitor.domains.messaging.entries %}
+          <tr>
+            <th scope="row">{{ item.name }} [{{ item.verificationMethod }}]</th>
+            <td>{{ item.category }}</td>
+            <td>{{ item.protocol }}</td>
+            <td>{% if item.compliant %}PQ Supported{% else %}Classical / Roadmap{% endif %} (<a href="{{ item.docUrl }}" rel="noopener noreferrer">Docs</a>)</td>
+          </tr>
+          {%- endfor %}
+        </tbody>
+      </table>
+      {%- endif %}
+
+      <h2 id="notes">Visitor Isolation &amp; Scheduling</h2>
+      <ul>
+        {%- for note in tools.pqMonitor.notes %}
+        <li>{{ note }}</li>
+        {%- endfor %}
+      </ul>
+
+      <h2 id="references">References</h2>
+      <ul>
+        {%- for ref in tools.pqMonitor.references %}
+        <li><a href="{{ ref.href }}" rel="noopener noreferrer">{{ ref.title }}</a></li>
+        {%- endfor %}
+      </ul>

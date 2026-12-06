@@ -1,0 +1,118 @@
+name: Verify PQ Monitor
+
+on:
+  schedule:
+    - cron: '0 9 * * 1'
+  workflow_dispatch:
+    inputs:
+      domain:
+        description: 'Domain to verify'
+        required: false
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - git
+          - tls
+          - dns
+          - email
+          - messaging
+      dry_run:
+        description: 'Run live probes without writing or opening a PR'
+        required: false
+        default: false
+        type: boolean
+  pull_request:
+    branches: [dev]
+    paths:
+      - 'scripts/verify-pq-monitor.js'
+      - 'scripts/pq-probes/**'
+      - 'src/_data/pq-monitor/**'
+      - '.github/workflows/verify-pq-monitor.yml'
+
+jobs:
+  dry-run-pr:
+    name: Probe Dry-Run (PR)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'npm'
+      - name: Install dependencies
+        run: npm ci
+      - name: Run PQ monitor unit tests
+        run: node --test "tests/pq-monitor/**/*.test.js"
+      - name: Run live probe dry-run
+        run: node scripts/verify-pq-monitor.js --domain all --dry-run
+
+  scheduled-verify:
+    name: Scheduled PQ Verification
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    concurrency:
+      group: verify-pq-monitor
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'npm'
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run live PQ probes
+        env:
+          PQ_DRY_RUN: ${{ inputs.dry_run || false }}
+          PQ_DOMAIN: ${{ inputs.domain || 'all' }}
+        run: |
+          if [ "$PQ_DRY_RUN" = "true" ]; then
+            node scripts/verify-pq-monitor.js --domain "$PQ_DOMAIN" --dry-run
+          else
+            node scripts/verify-pq-monitor.js --domain "$PQ_DOMAIN" --write
+          fi
+
+      - name: Check for semantic changes
+        id: diff
+        run: |
+          if git diff --quiet src/_data/pq-monitor/; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "No semantic PQ status changes detected." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build and test updated snapshots
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          npm run build
+          npm test
+
+      - name: Create or update rolling PR to dev
+        if: steps.diff.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          BRANCH="chore/pq-monitor-update"
+          git checkout -B "$BRANCH"
+          git add src/_data/pq-monitor/
+          git commit -m "chore(pq-monitor): refresh verified post-quantum status"
+          git push --force-with-lease -u origin "$BRANCH"
+          EXISTING=$(gh pr list --base dev --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
+          if [ -z "$EXISTING" ]; then
+            gh pr create --base dev --head "$BRANCH" \
+              --title "chore(pq-monitor): refresh verified post-quantum status" \
+              --body "Automated weekly PQ monitor update. Semantic changes detected in \`src/_data/pq-monitor/\`."
+          else
+            gh pr comment "$EXISTING" --body "Updated rolling PR with latest semantic PQ status changes ($(date -u +%Y-%m-%d))."
+          fi

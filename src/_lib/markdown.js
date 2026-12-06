@@ -130,7 +130,7 @@ function renderToolMarkdown(tool, site) {
     '',
     '## Interactive Tool',
     '',
-    `- Interactive calculator: [${interactiveUrl}](${interactiveUrl})`,
+    `- ${tool.interactiveLabel || 'Interactive calculator'}: [${interactiveUrl}](${interactiveUrl})`,
     `- Accessible plain-HTML overview: [${accessibleUrl}](${accessibleUrl})`,
     '',
   ];

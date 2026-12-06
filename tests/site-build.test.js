@@ -46,6 +46,16 @@ test('built _site/ contains only allowlisted publishable files and no source lea
     'index.html.md',
     'llms-full.txt',
     'llms.txt',
+    'pq-monitor/accessible.html',
+    'pq-monitor/check-pq.sh',
+    'pq-monitor/git-accessible.js',
+    'pq-monitor/git-diagram.js',
+    'pq-monitor/git-model.js',
+    'pq-monitor/index.html',
+    'pq-monitor/index.html.md',
+    'pq-monitor/monitor.css',
+    'pq-monitor/monitor.js',
+    'pq-monitor/status-data.js',
     'projects/accessible.html',
     'projects/example-phase-workflow/accessible.html',
     'projects/example-phase-workflow/index.html',
@@ -113,6 +123,23 @@ test('every accessible.html is zero-JS, semantic, and paired with index.html and
     assert.doesNotMatch(html, /<script[\s>]/i);
     assert.equal((html.match(/<h1[\s>]/g) || []).length, 1);
     assert.match(html, /<main[^>]*id="main-content"/);
+  }
+});
+
+test('pq-monitor enforces connect-src none and zero runtime fetch() and includes all 5 domains', () => {
+  const html = fs.readFileSync(path.join(SITE_DIR, 'pq-monitor/index.html'), 'utf8').replaceAll('&amp;', '&');
+  assert.match(html, /connect-src 'none'/);
+  const monitorJs = fs.readFileSync(path.join(SITE_DIR, 'pq-monitor/monitor.js'), 'utf8');
+  assert.doesNotMatch(monitorJs, /\bfetch\s*\(/);
+
+  const accHtml = fs.readFileSync(path.join(SITE_DIR, 'pq-monitor/accessible.html'), 'utf8').replaceAll('&amp;', '&');
+  const md = fs.readFileSync(path.join(SITE_DIR, 'pq-monitor/index.html.md'), 'utf8');
+  const dataJs = fs.readFileSync(path.join(SITE_DIR, 'pq-monitor/status-data.js'), 'utf8');
+  for (const domainTitle of ['Git, SSH & YubiKey', 'TLS / HTTPS', 'DNS', 'Email', 'Messaging & VPNs']) {
+    assert.ok(html.includes(domainTitle), `index.html missing ${domainTitle}`);
+    assert.ok(accHtml.includes(domainTitle), `accessible.html missing ${domainTitle}`);
+    assert.ok(md.includes(domainTitle), `index.html.md missing ${domainTitle}`);
+    assert.ok(dataJs.includes(domainTitle), `status-data.js missing ${domainTitle}`);
   }
 });
 

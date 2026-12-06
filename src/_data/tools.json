@@ -77,5 +77,60 @@
         "href": "https://en.wikipedia.org/wiki/Angular_resolution"
       }
     ]
+  },
+  "pqMonitor": {
+    "slug": "pq-monitor",
+    "standardSiteEligible": true,
+    "standardSiteRkey": "3n3ysbswxx2wj",
+    "publishedAt": "2026-12-06T12:15:00Z",
+    "tags": ["post-quantum", "cryptography", "security", "tls", "dns", "openssh", "git"],
+    "title": "Post-Quantum Cryptography Monitor",
+    "pageTitle": "Post-Quantum Cryptography Monitor — jarvisclark.com",
+    "accessibleTitle": "Post-Quantum Cryptography Monitor — Accessible Overview — jarvisclark.com",
+    "interactiveLabel": "Interactive monitor",
+    "description": "Visitor-isolated, scheduled post-quantum cryptography readiness tracker covering Git/SSH/YubiKey, TLS/HTTPS, DNS, Email, and Messaging/VPNs.",
+    "summary": "Tracks post-quantum cryptography readiness from verified weekly GitHub Actions probes and official specifications, compiled statically at build time under strict connect-src 'none' CSP so visitor page refreshes never trigger upstream probes.",
+    "controls": [
+      {
+        "section": "Domain Switcher",
+        "items": [
+          "Switch between Git/SSH/YubiKey, TLS/HTTPS, DNS, Email, and Messaging & VPNs"
+        ]
+      },
+      {
+        "section": "Git, SSH & YubiKey",
+        "items": [
+          "Remote Git host selector (GitHub, Tangled.org, GitLab, Codeberg, Bitbucket Cloud, SourceHut)",
+          "Interactive architecture diagram and Screen Reader & Low-Vision linearized flow",
+          "Optional local macOS audit JSON overlay via read-only check-pq.sh"
+        ]
+      },
+      {
+        "section": "TLS, DNS, Email & Messaging/VPNs",
+        "items": [
+          "TLS 1.3 X25519MLKEM768 key-share negotiation across web, DoT/DoH, and SMTPS/STARTTLS/IMAPS endpoints",
+          "DoH email transport policies (MX, MTA-STS, DANE/TLSA, DMARC) and OpenPGP/S/MIME/Messaging/VPN spec-and-release tracking"
+        ]
+      }
+    ],
+    "notes": [
+      "Strict visitor isolation: connect-src 'none' prevents any browser-initiated upstream requests; all snapshots are compiled statically at build time.",
+      "Scheduled verification: weekly GitHub Actions cron (Monday 09:00 UTC) probes targets politely and opens a PR to dev only on semantic PQ status changes.",
+      "Explicit verificationMethod badges distinguish live wire probes (live-probe) from specification/release tracking (spec-and-release)."
+    ],
+    "references": [
+      {
+        "title": "IETF RFC 9980 (OpenPGP PQC)",
+        "href": "https://datatracker.ietf.org/doc/rfc9980/"
+      },
+      {
+        "title": "YubiKey OpenPGP Technical Manual",
+        "href": "https://docs.yubico.com/hardware/yubikey/yk-tech-manual/yk5-apps-openpgp.html"
+      },
+      {
+        "title": "GitHub Post-Quantum SSH Access",
+        "href": "https://github.blog/engineering/platform-security/post-quantum-security-for-ssh-access-on-github/"
+      }
+    ]
   }
 }

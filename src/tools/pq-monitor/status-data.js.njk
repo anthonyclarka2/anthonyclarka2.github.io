@@ -1,0 +1,9 @@
+---
+permalink: /pq-monitor/status-data.js
+layout: false
+eleventyExcludeFromCollections: true
+---
+(function (root) {
+  'use strict';
+  root.PqMonitorData = {{ pqMonitor | dump | safe }};
+})(typeof self !== 'undefined' ? self : globalThis);

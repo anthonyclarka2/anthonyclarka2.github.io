@@ -1,0 +1,61 @@
+---
+permalink: /pq-monitor/index.html.md
+---
+{{ toolMarkdown(tools.pqMonitor, site) | safe }}
+
+## Verified Status Snapshot ({{ pqMonitor.lastChanged }})
+
+{%- if pqMonitor.domains.git %}
+
+### {{ pqMonitor.domains.git.title }}
+
+| Provider | Commit Verification | git+ssh User Auth | SSH Transport KEX |
+| --- | --- | --- | --- |
+{%- for host in pqMonitor.domains.git.hosts %}
+| {{ host.name }} (`{{ host.sshHost }}`) | {% if host.commitVerify.compliant %}Compliant{% else %}Not compliant{% endif %} | {% if host.sshAuth.compliant %}Compliant{% else %}Not compliant{% endif %} | {% if host.kex and host.kex.supported %}{{ host.kex.label }}{% else %}Classical{% endif %} |
+{%- endfor %}
+{%- endif %}
+
+{%- if pqMonitor.domains.tls %}
+
+### {{ pqMonitor.domains.tls.title }}
+
+| Endpoint | TLS | Negotiated Group | PQ KEX | Cert Issuer |
+| --- | --- | --- | --- | --- |
+{%- for t in pqMonitor.domains.tls.targets %}
+| {{ t.name }} (`{{ t.host }}`) | {{ t.tlsVersion }} | `{{ t.selectedGroup }}` | {% if t.pqKexSupported %}Protected{% else %}Classical{% endif %} | {{ t.certIssuer }} |
+{%- endfor %}
+{%- endif %}
+
+{%- if pqMonitor.domains.dns %}
+
+### {{ pqMonitor.domains.dns.title }}
+
+| Resolver | DoT (853) | DoH (443) |
+| --- | --- | --- |
+{%- for r in pqMonitor.domains.dns.resolvers %}
+| {{ r.name }} | `{{ r.dot.selectedGroup }}` ({% if r.dot.pqKexSupported %}PQ KEX{% else %}Classical{% endif %}) | `{{ r.doh.selectedGroup }}` ({% if r.doh.pqKexSupported %}PQ KEX{% else %}Classical{% endif %}) |
+{%- endfor %}
+{%- endif %}
+
+{%- if pqMonitor.domains.email %}
+
+### {{ pqMonitor.domains.email.title }}
+
+| Endpoint | Protocol | Negotiated Group | PQ KEX |
+| --- | --- | --- | --- |
+{%- for ep in pqMonitor.domains.email.endpoints %}
+| {{ ep.name }} (`{{ ep.host }}:{{ ep.port }}`) | {{ ep.protocol }} | `{{ ep.selectedGroup }}` | {% if ep.pqKexSupported %}PQ KEX{% else %}Classical{% endif %} |
+{%- endfor %}
+{%- endif %}
+
+{%- if pqMonitor.domains.messaging %}
+
+### {{ pqMonitor.domains.messaging.title }}
+
+| System | Category | Protocol | Status |
+| --- | --- | --- | --- |
+{%- for item in pqMonitor.domains.messaging.entries %}
+| {{ item.name }} | {{ item.category }} | {{ item.protocol }} | {% if item.compliant %}PQ Supported{% else %}Classical / Roadmap{% endif %} |
+{%- endfor %}
+{%- endif %}
