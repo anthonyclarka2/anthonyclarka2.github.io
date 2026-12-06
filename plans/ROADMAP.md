@@ -108,7 +108,7 @@ The current CSP sets `img-src 'none'`. Inline article SVGs at build time via a c
 
 ## 5. Phased Delivery Plan
 
-### Phase 1: Eleventy Foundation and Landing Page Migration
+### Phase 1: Eleventy Foundation and Landing Page Migration (Complete)
 
 - **Tasks:**
   - Add `package.json` (`@11ty/eleventy`), `eleventy.config.js`, and the `src/` directory layout.

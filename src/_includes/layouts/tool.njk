@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!--
+    Strict Content-Security-Policy (no inline script or style execution):
+    All scripts and styles live in external local files under ../assets/ and ./.
+  -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'none'; font-src 'none'; connect-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>{{ pageTitle or title }}</title>
+  <meta name="description" content="{{ pageDescription or description }}">
+  <script src="../assets/theme.js"></script>
+  <link rel="alternate" type="text/markdown" href="./index.html.md">
+  <link rel="stylesheet" href="../assets/site.css">
+  {%- if toolCss %}
+  <link rel="stylesheet" href="{{ toolCss }}">
+  {%- endif %}
+</head>
+<body>
+  <a class="skip-link" href="#{{ skipTarget or 'results' }}">{{ skipLabel or 'Skip to results' }}</a>
+
+  <div class="page-shell calc-shell">
+    {%- set isSubpage = true %}
+    {%- set plainHref = '../accessible.html' %}
+    {%- set plainLabel = 'Plain Home' %}
+    {% include "partials/topbar.njk" %}
+
+{{ content | safe }}
+
+    <footer class="site-footer">
+      <span>{{ footerText or 'Ideal, diffraction-limited systems only · Runs offline · Zero dependencies' }}</span>
+      <span>
+        <a href="./accessible.html">Accessible overview</a>
+        ·
+        <a href="../">Back to jarvisclark.com</a>
+      </span>
+    </footer>
+  </div>
+
+  <script src="../assets/site.js" defer></script>
+  {%- if toolJs %}
+  <script src="{{ toolJs }}" defer></script>
+  {%- endif %}
+</body>
+</html>

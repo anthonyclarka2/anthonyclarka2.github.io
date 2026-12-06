@@ -1,0 +1,97 @@
+---
+layout: layouts/base-visual.njk
+permalink: /index.html
+includeSprite: true
+isSubpage: false
+plainHref: ./accessible.html
+plainLabel: Plain Accessible Page
+footerText: "Static HTML · Zero trackers · Auto light/dark"
+footerLinkHref: ./accessible.html
+footerLinkLabel: "Low-vision & screen-reader plain page"
+eleventyComputed:
+  pageTitle: "{{ landing.title }}"
+  pageDescription: "{{ landing.description }}"
+  publicationUri: "{{ site.publicationUri }}"
+---
+    <main id="main-content" class="bento-grid">
+      <section class="win win-about" aria-labelledby="about-heading">
+        <h2 id="about-heading" class="win-tab tab-citrus">01 · About</h2>
+        <div class="win-card">
+          <div>
+            <h1 class="about-title">{{ landing.about.name }}</h1>
+            <div class="rb-rule" aria-hidden="true"></div>
+            <p class="about-bio">
+              {{ landing.about.bio | safe }}
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="win win-contact" aria-labelledby="contact-heading">
+        <h2 id="contact-heading" class="win-tab tab-blue">02 · Contact</h2>
+        <div class="win-card">
+          <ul class="row-list">
+            {%- for contact in landing.contacts %}
+            <li>
+              <a class="row-link" href="{{ contact.href }}"{% if contact.external %} rel="noopener noreferrer"{% endif %}>
+                <span class="row-left">
+                  <svg class="ic {{ contact.color }}" width="22" height="22" aria-hidden="true"><use href="{{ contact.icon }}"/></svg>
+                  {%- if contact.sub %}
+                  <span><span class="row-title">{{ contact.label }}</span> <span class="row-sub">{{ contact.sub }}</span></span>
+                  {%- else %}
+                  <span class="row-title">{{ contact.label }}</span>
+                  {%- endif %}
+                </span>
+                <span class="row-tag" aria-hidden="true">↗</span>
+              </a>
+            </li>
+            {%- endfor %}
+          </ul>
+        </div>
+      </section>
+
+      <section class="win win-tools" aria-labelledby="tools-heading">
+        <h2 id="tools-heading" class="win-tab tab-apricot">03 · Tools</h2>
+        <div class="win-card">
+          {%- for tool in landing.tools %}
+          <div class="tool-head">
+            <svg class="ic {{ tool.color }}" width="38" height="38" aria-hidden="true"><use href="{{ tool.icon }}"/></svg>
+            <div>
+              <h3 class="tool-title">{{ tool.title }}</h3>
+              <p class="tool-desc">
+                {{ tool.description }}
+              </p>
+            </div>
+          </div>
+          <a class="tool-cta" href="{{ tool.href }}">{{ tool.cta }}</a>
+          {%- endfor %}
+        </div>
+      </section>
+
+      <section class="win win-oss" aria-labelledby="oss-heading">
+        <h2 id="oss-heading" class="win-tab tab-sage">04 · Open Source</h2>
+        <div class="win-card">
+          <ul class="row-list">
+            {%- for project in landing.projects %}
+            <li>
+              <a class="row-link"
+                 href="{{ project.href }}"
+                 rel="noopener noreferrer"
+                 data-repo-status="true"
+                 data-repo-name="{{ project.name }}"
+                 data-repo-lang="{{ project.language }}">
+                <span class="row-left">
+                  <svg class="ic {{ project.color }}" width="22" height="22" aria-hidden="true"><use href="{{ project.icon }}"/></svg>
+                  <span><span class="row-title">{{ project.name }}</span> <span class="row-sub">— {{ project.description }}</span></span>
+                </span>
+                <span class="row-tag">{{ project.shortTag }}</span>
+              </a>
+            </li>
+            {%- endfor %}
+          </ul>
+          <div id="oss-status" class="oss-status" aria-live="polite">
+            Hover or focus a repository to inspect its path.
+          </div>
+        </div>
+      </section>
+    </main>

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!--
+    Strict Content-Security-Policy for the dedicated accessible page:
+    zero scripts, zero inline styles, external stylesheet only.
+  -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'none'; style-src 'self'; img-src 'none'; font-src 'none'; connect-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>{{ pageTitle or title }}</title>
+  <meta name="description" content="{{ pageDescription or description }}">
+  <link rel="alternate" type="text/markdown" href="./index.html.md">
+  <link rel="stylesheet" href="{{ assetPrefix or '.' }}/assets/site.css">
+</head>
+<body class="plain-accessible">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <div class="page-shell">
+    <header>
+      <nav class="plain-nav" aria-label="Page navigation">
+        {%- for item in plainNav %}
+        <a href="{{ item.href }}">{{ item.label }}</a>
+        {%- endfor %}
+      </nav>
+    </header>
+
+    <main id="main-content">
+{{ content | safe }}
+    </main>
+
+    <footer class="site-footer">
+      <span>{{ footerText or 'jarvisclark.com · Hampshire, UK · Plain accessible HTML (zero JavaScript)' }}</span>
+      <a href="{{ footerLinkHref or './index.html' }}">{{ footerLinkLabel or 'Visual version' }}</a>
+    </footer>
+  </div>
+</body>
+</html>
