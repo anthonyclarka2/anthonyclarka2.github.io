@@ -12,6 +12,7 @@ publishedAt: "2026-12-05T12:00:00Z"
 tags:
   - rust
   - macos
+standardSiteRkey: 3n3yi7qjrdsl6
 ---
 `getael` is a read-only macOS home directory disk usage cartography & APFS telemetry service written in Rust.
 

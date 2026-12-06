@@ -10,6 +10,7 @@ publishedAt: "2026-12-06T09:00:00Z"
 tags:
   - eleventy
   - accessibility
+standardSiteRkey: 3n3yi7qjsd2gw
 ---
 `jarvisclark.com` is built from a single authoring tree under `src/` into `_site/` using Eleventy.
 

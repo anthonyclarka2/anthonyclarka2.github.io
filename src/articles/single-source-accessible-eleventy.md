@@ -8,6 +8,7 @@ tags:
   - eleventy
   - accessibility
   - csp
+standardSiteRkey: 3n3yi7qjsd2qp
 ---
 Every content page on this site is authored once in Markdown and compiled into four synchronized representations.
 

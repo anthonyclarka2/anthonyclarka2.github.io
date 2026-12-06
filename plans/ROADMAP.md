@@ -135,7 +135,7 @@ The current CSP sets `img-src 'none'`. Inline article SVGs at build time via a c
   - Implement build-time `svgFigure` shortcode/transform enforcing `<title>`/`<desc>` and emitting text equivalents in `accessible.html` and `index.html.md`.
 - **Exit criteria:** Sample article with code blocks and an inline SVG passes strict CSP (`style-src 'self'`, `img-src 'none'`), renders readable descriptions in `accessible.html` and `index.html.md`, and fails the build if SVG accessibility metadata is missing.
 
-### Phase 4: Standard.site Publication, Document Generation, and Remote PDS Sync
+### Phase 4: Standard.site Publication, Document Generation, and Remote PDS Sync (Complete)
 
 - **Tasks:**
   - Add `src/_data/publication.json` (`description`, `icon`, `basicTheme`) and `src/standard-site/` blob assets (`icon` ≥256×256 square, default/per-page `coverImage` <1 MB).

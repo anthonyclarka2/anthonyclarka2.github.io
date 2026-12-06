@@ -12,6 +12,7 @@ publishedAt: "2026-12-05T12:00:00Z"
 tags:
   - workflow
   - agents
+standardSiteRkey: 3n3yi7qjpfcfe
 ---
 `example-phase-workflow` is an agentic command and workflow for implementing a phase of a roadmap.
 

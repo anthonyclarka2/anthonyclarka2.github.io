@@ -1,5 +1,7 @@
 'use strict';
 
+const fs = require('node:fs');
+const path = require('node:path');
 const {
   renderLandingMarkdown,
   renderProjectsIndexMarkdown,
@@ -8,6 +10,7 @@ const {
   renderLlmsTxt,
   renderLlmsFullTxt,
 } = require('./src/_lib/markdown.js');
+const { stripFrontmatter } = require('./src/_lib/paths.js');
 const { buildDocNavigation } = require('./src/_lib/docs-nav.js');
 const { createMarkdownEngine } = require('./src/_lib/markdown-engine.js');
 const {
@@ -16,6 +19,11 @@ const {
   toAccessibleHtml,
   expandSvgShortcodesInMarkdown,
 } = require('./src/_lib/svg-figure.js');
+const {
+  stripMarkdownToPlainText,
+  buildStandardSiteManifest,
+  writeStandardSiteManifest,
+} = require('./src/_lib/standard-site.js');
 
 function sortByOrder(items) {
   return (items || []).slice().sort((a, b) => {
@@ -114,6 +122,9 @@ function buildStructuredLlmsFullTxt(site, landing, tools, collections) {
 }
 
 module.exports = function (eleventyConfig) {
+  // Never publish internal authoring README docs into _site/.
+  eleventyConfig.ignores.add('src/**/README.md');
+
   // Explicit allowlist passthrough keeps source files, drafts, and manifests out of _site/.
   eleventyConfig.addPassthroughCopy({ 'src/static/CNAME': 'CNAME' });
   eleventyConfig.addPassthroughCopy({
@@ -143,13 +154,64 @@ module.exports = function (eleventyConfig) {
     return content;
   });
 
+  let latestStandardSiteDocs = [];
+
   eleventyConfig.addCollection('multiOutputPages', (collectionApi) => {
     const items = [
       ...collectionApi.getFilteredByTag('projects'),
       ...collectionApi.getFilteredByTag('docs'),
       ...collectionApi.getFilteredByTag('articles'),
     ];
-    return items.filter((item) => item && item.data && item.data.draft !== true && item.data.basePath);
+    const published = items.filter((item) => item && item.data && item.data.draft !== true && item.data.basePath);
+
+    const eligible = published
+      .filter((item) => item.data.standardSiteEligible === true)
+      .map((item) => {
+        const raw = fs.readFileSync(item.page.inputPath, 'utf8');
+        const body = expandSvgShortcodesInMarkdown(stripFrontmatter(raw));
+        return {
+          rkey: item.data.standardSiteRkey,
+          path: item.data.basePath,
+          title: item.data.title,
+          description: item.data.description,
+          coverImage: item.data.coverImage,
+          publishedAt: item.data.publishedAt,
+          updatedAt: item.data.updatedAt,
+          tags: item.data.tags,
+          textContent: stripMarkdownToPlainText(body),
+        };
+      });
+
+    const siteData = JSON.parse(fs.readFileSync(path.resolve(__dirname, 'src/_data/site.json'), 'utf8'));
+    const toolsData = JSON.parse(fs.readFileSync(path.resolve(__dirname, 'src/_data/tools.json'), 'utf8'));
+    for (const tool of Object.values(toolsData)) {
+      if (tool && tool.standardSiteEligible === true) {
+        eligible.push({
+          rkey: tool.standardSiteRkey,
+          path: `/${tool.slug}/`,
+          title: tool.title,
+          description: tool.description,
+          coverImage: tool.coverImage,
+          publishedAt: tool.publishedAt,
+          updatedAt: tool.updatedAt,
+          tags: tool.tags,
+          textContent: stripMarkdownToPlainText(renderToolMarkdown(tool, siteData)),
+        });
+      }
+    }
+
+    latestStandardSiteDocs = eligible;
+    return published;
+  });
+
+  eleventyConfig.on('eleventy.after', () => {
+    const publication = JSON.parse(fs.readFileSync(path.resolve(__dirname, 'src/_data/publication.json'), 'utf8'));
+    const manifest = buildStandardSiteManifest({
+      publication,
+      documents: latestStandardSiteDocs,
+      repoRoot: __dirname,
+    });
+    writeStandardSiteManifest(manifest, path.resolve(__dirname, '.cache/standard-site-manifest.json'));
   });
 
   eleventyConfig.addFilter('sortByOrder', sortByOrder);

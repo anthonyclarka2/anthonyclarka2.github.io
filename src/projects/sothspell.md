@@ -12,6 +12,7 @@ publishedAt: "2026-12-05T12:00:00Z"
 tags:
   - typescript
   - llm
+standardSiteRkey: 3n3yi7qjrdsyw
 ---
 `sothspell` provides an LLM-guided and narrated walkthrough of your codebase.
 

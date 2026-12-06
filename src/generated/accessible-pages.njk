@@ -7,6 +7,8 @@ permalink: "{{ item.data.basePath }}accessible.html"
 layout: layouts/base-accessible.njk
 eleventyComputed:
   assetPrefix: "{{ item.data.assetPrefix }}"
+  standardSiteEligible: "{{ item.data.standardSiteEligible }}"
+  standardSiteRkey: "{{ item.data.standardSiteRkey }}"
   pageTitle: "{{ item.data.title | safe }} — Accessible Plain Page — jarvisclark.com"
   pageDescription: "{{ item.data.description | safe }}"
   plainNav:

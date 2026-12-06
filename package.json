@@ -9,7 +9,8 @@
     "clean": "node -e \"require('node:fs').rmSync('_site',{recursive:true,force:true})\"",
     "build": "npm run clean && eleventy",
     "start": "npm run clean && eleventy --serve",
-    "test": "node --test \"tests/**/*.test.js\""
+    "test": "node --test \"tests/**/*.test.js\"",
+    "sync:standard-site": "node scripts/sync-standard-site.js"
   },
   "devDependencies": {
     "@11ty/eleventy": "^3.1.8",

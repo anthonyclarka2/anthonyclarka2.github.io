@@ -12,6 +12,7 @@ publishedAt: "2026-12-05T12:00:00Z"
 tags:
   - rust
   - atproto
+standardSiteRkey: 3n3yi7qjrds45
 ---
 `keytog` is an ATProto Keybase implementation written in Rust.
 
