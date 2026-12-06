@@ -48,3 +48,14 @@ permalink: /pq-monitor/index.html.md
 | {{ ep.name }} (`{{ ep.host }}:{{ ep.port }}`) | {{ ep.protocol }} | `{{ ep.selectedGroup }}` | {% if ep.pqKexSupported %}PQ KEX{% else %}Classical{% endif %} |
 {%- endfor %}
 {%- endif %}
+
+{%- if pqMonitor.domains.messaging %}
+
+### {{ pqMonitor.domains.messaging.title }}
+
+| System | Category | Protocol | Status |
+| --- | --- | --- | --- |
+{%- for item in pqMonitor.domains.messaging.entries %}
+| {{ item.name }} | {{ item.category }} | {{ item.protocol }} | {% if item.compliant %}PQ Supported{% else %}Classical / Roadmap{% endif %} |
+{%- endfor %}
+{%- endif %}

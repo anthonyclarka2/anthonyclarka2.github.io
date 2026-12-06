@@ -18,6 +18,8 @@ plainNav:
     label: DNS
   - href: "#domain-email"
     label: Email
+  - href: "#domain-messaging"
+    label: Messaging & VPNs
   - href: "#notes"
     label: Architecture & Notes
   - href: "#references"
@@ -184,6 +186,31 @@ eleventyComputed:
         <li><strong>{{ s.name }}</strong> [{{ s.verificationMethod }}]: {{ s.summary }} <a href="{{ s.docUrl }}" rel="noopener noreferrer">Docs</a></li>
         {%- endfor %}
       </ul>
+      {%- endif %}
+
+      {%- if pqMonitor.domains.messaging %}
+      <h2 id="domain-messaging">{{ pqMonitor.domains.messaging.title }}</h2>
+      <p>{{ pqMonitor.domains.messaging.description }}</p>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">System</th>
+            <th scope="col">Category</th>
+            <th scope="col">Protocol</th>
+            <th scope="col">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {%- for item in pqMonitor.domains.messaging.entries %}
+          <tr>
+            <th scope="row">{{ item.name }} [{{ item.verificationMethod }}]</th>
+            <td>{{ item.category }}</td>
+            <td>{{ item.protocol }}</td>
+            <td>{% if item.compliant %}PQ Supported{% else %}Classical / Roadmap{% endif %} (<a href="{{ item.docUrl }}" rel="noopener noreferrer">Docs</a>)</td>
+          </tr>
+          {%- endfor %}
+        </tbody>
+      </table>
       {%- endif %}
 
       <h2 id="notes">Visitor Isolation &amp; Scheduling</h2>

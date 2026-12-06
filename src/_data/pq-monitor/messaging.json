@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "domain": "messaging",
+  "title": "Messaging & VPNs",
+  "description": "Tracks post-quantum key agreement and tunnel support across end-to-end encrypted messaging protocols and VPNs via conditional specification and release checks (spec-and-release).",
+  "lastChanged": "2026-12-06",
+  "entries": [
+    {
+      "id": "signal-pqxdh-spqr",
+      "category": "Messaging",
+      "name": "Signal (PQXDH + SPQR)",
+      "protocol": "PQXDH (ML-KEM-1024 + X25519) & SPQR",
+      "verificationMethod": "spec-and-release",
+      "compliant": true,
+      "docReachable": true,
+      "summary": "Signal ships PQXDH for initial key agreement and SPQR (Sparse Post-Quantum Ratchet) for ongoing session ratcheting across mobile and desktop clients.",
+      "docUrl": "https://signal.org/docs/specifications/pqxdh/"
+    },
+    {
+      "id": "imessage-pq3",
+      "category": "Messaging",
+      "name": "Apple iMessage (PQ3)",
+      "protocol": "PQ3 (ML-KEM + ECDH P-256)",
+      "verificationMethod": "spec-and-release",
+      "compliant": true,
+      "docReachable": false,
+      "summary": "Apple iMessage PQ3 provides Level 3 post-quantum security with initial PQ key establishment and periodic PQ re-keying in iOS 17.4+ / macOS 14.4+.",
+      "docUrl": "https://security.apple.com/blog/imessage-pq3/",
+      "skipLinkCheck": true
+    },
+    {
+      "id": "ietf-mls-pqc",
+      "category": "Messaging",
+      "name": "IETF MLS / WhatsApp PQC",
+      "protocol": "RFC 9420 MLS + hybrid ML-KEM ciphersuites",
+      "verificationMethod": "spec-and-release",
+      "compliant": false,
+      "docReachable": true,
+      "summary": "IETF MLS (RFC 9420) defines classical ciphersuites; post-quantum MLS ciphersuites and mass-market consumer rollout remain in active standardization.",
+      "docUrl": "https://datatracker.ietf.org/doc/rfc9420/"
+    },
+    {
+      "id": "mullvad-pq-wireguard",
+      "category": "VPN",
+      "name": "Mullvad VPN (PQ WireGuard)",
+      "protocol": "WireGuard + Classic McEliece / ML-KEM PSK",
+      "verificationMethod": "spec-and-release",
+      "compliant": true,
+      "docReachable": true,
+      "summary": "Mullvad VPN enables quantum-resistant WireGuard tunnels by default using ephemeral PQ key exchange to derive a WireGuard pre-shared key.",
+      "docUrl": "https://mullvad.net/en"
+    },
+    {
+      "id": "wireguard-rosenpass",
+      "category": "VPN",
+      "name": "WireGuard + Rosenpass",
+      "protocol": "Classic McEliece + Kyber/ML-KEM PSK",
+      "verificationMethod": "spec-and-release",
+      "compliant": true,
+      "docReachable": true,
+      "summary": "Rosenpass pairs with standard WireGuard to inject fresh post-quantum pre-shared keys every two minutes without modifying the WireGuard kernel protocol.",
+      "docUrl": "https://rosenpass.eu/"
+    },
+    {
+      "id": "tailscale-pq",
+      "category": "VPN",
+      "name": "Tailscale",
+      "protocol": "WireGuard (Noise_IK) + classical Curve25519",
+      "verificationMethod": "spec-and-release",
+      "compliant": false,
+      "docReachable": true,
+      "summary": "Tailscale uses standard WireGuard Noise_IK (Curve25519); native post-quantum WireGuard PSK exchange is tracked as a roadmap/feature request.",
+      "docUrl": "https://tailscale.com/kb/1080/cli"
+    }
+  ]
+}

@@ -147,6 +147,7 @@ test('both pages share exact required content and exclude unbuilt or removed ite
     'https://www.linkedin.com/in/anthonyclarka2/',
     'https://sifa.id/p/zip.mu.social',
     './telescope-calculator/',
+    './pq-monitor/',
     'https://github.com/anthonyclarka2/keytog',
     'https://github.com/anthonyclarka2/sothspell',
     'https://github.com/anthonyclarka2/example-phase-workflow',

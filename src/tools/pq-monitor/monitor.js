@@ -495,9 +495,51 @@
     `;
   }
 
+  function renderMessagingDomain() {
+    const mount = $('domain-mount-messaging');
+    const msg = data.domains.messaging;
+    if (!mount || !msg) return;
+    const entries = msg.entries || [];
+    const pqCount = entries.filter((e) => e.compliant).length;
+    const rows = entries.map((e) => `<tr>
+  <th scope="row">${escapeHtml(e.name)} <span class="method-badge">${escapeHtml(e.verificationMethod)}</span></th>
+  <td>${escapeHtml(e.category)}</td>
+  <td><code>${escapeHtml(e.protocol)}</code></td>
+  <td>${statusPill(e.compliant, 'PQ Supported', 'Classical')}</td>
+  <td>${escapeHtml(e.summary)} <a href="${escapeHtml(e.docUrl)}" target="_blank" rel="noopener noreferrer">Docs ↗</a></td>
+</tr>`).join('');
+
+    mount.innerHTML = `
+      <div class="chain-strip">
+        <div class="chain-card"><div><div class="chain-label">Tracked Systems with PQC</div><div class="chain-sub">Messaging &amp; VPN Tunnels</div></div><span class="status-pill is-compliant">${pqCount} / ${entries.length}</span></div>
+        <div class="chain-card"><div><div class="chain-label">Verification Method</div><div class="chain-sub">Official specs &amp; release notes</div></div><span class="method-badge">spec-and-release</span></div>
+        <div class="chain-card"><div><div class="chain-label">Visitor Network Calls</div><div class="chain-sub">Static build snapshot</div></div><span class="status-pill is-compliant">0 calls</span></div>
+      </div>
+      <section class="section-card" aria-labelledby="messaging-heading">
+        <h2 id="messaging-heading">${escapeHtml(msg.title)}</h2>
+        <p>${escapeHtml(msg.description)}</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">System</th>
+                <th scope="col">Category</th>
+                <th scope="col">Protocol</th>
+                <th scope="col">PQC Status</th>
+                <th scope="col">Details</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+      </section>
+    `;
+  }
+
   bindEvents();
   renderGitDomain();
   renderTlsDomain();
   renderDnsDomain();
   renderEmailDomain();
+  renderMessagingDomain();
 })();

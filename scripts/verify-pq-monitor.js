@@ -8,6 +8,7 @@ const { probeSshHost, fetchHomebrewOpenSsh, reconcileGitStatus } = require('./pq
 const { probeTlsEndpoint, inspectTlsCertificate, reconcileTlsStatus } = require('./pq-probes/tls-kex.js');
 const { probeDnsResolver, reconcileDnsStatus } = require('./pq-probes/dns-probe.js');
 const { probeEmailDomainPolicy, probeMailEndpoint, reconcileEmailStatus } = require('./pq-probes/email-probe.js');
+const { reconcileMessagingStatus } = require('./pq-probes/messaging-probe.js');
 
 const DATA_DIR = path.resolve(__dirname, '../src/_data/pq-monitor');
 const VALIDATOR_CACHE_PATH = path.resolve(__dirname, '../.cache/pq-http-validators.json');
@@ -279,11 +280,36 @@ async function verifyEmailDomain(manifest, validators) {
   };
 }
 
+async function verifyMessagingDomain(manifest, validators) {
+  const entries = manifest.entries || [];
+  const urls = entries.filter((e) => !e.skipLinkCheck && e.docUrl).map((e) => e.docUrl);
+  const linkResults = await checkUrlsPolitely(urls, validators);
+  const linkMap = new Map(linkResults.map((r) => [r.url, r]));
+
+  let docFailures = 0;
+  for (const l of linkResults) {
+    if (l.ok) {
+      process.stdout.write(`[messaging] DOC OK (${l.status}${l.notModified ? ' cached' : ''}): ${l.url}\n`);
+    } else {
+      docFailures += 1;
+      process.stderr.write(`[messaging] DOC WARN: ${l.url} (${l.status || l.error})\n`);
+    }
+  }
+
+  return {
+    next: reconcileMessagingStatus(manifest, linkMap),
+    allLiveProbesFailed: false,
+    probeFailures: 0,
+    docFailures,
+  };
+}
+
 const DOMAIN_VERIFIERS = {
   git: verifyGitDomain,
   tls: verifyTlsDomain,
   dns: verifyDnsDomain,
   email: verifyEmailDomain,
+  messaging: verifyMessagingDomain,
 };
 
 function parseArgs(argv) {
