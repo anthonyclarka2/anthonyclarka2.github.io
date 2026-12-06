@@ -14,6 +14,9 @@
   {%- if publicationUri %}
   <link rel="site.standard.publication" href="{{ publicationUri }}">
   {%- endif %}
+  {%- if standardSiteEligible and standardSiteRkey %}
+  <link rel="site.standard.document" href="at://did:plc:lp2lwdajhchgtga2hcrros26/site.standard.document/{{ standardSiteRkey }}">
+  {%- endif %}
   <link rel="alternate" type="text/markdown" href="./index.html.md">
   <link rel="stylesheet" href="{{ assetPrefix or '.' }}/assets/site.css">
   {%- if extraCss %}

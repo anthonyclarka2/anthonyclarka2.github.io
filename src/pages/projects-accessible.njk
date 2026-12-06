@@ -1,0 +1,23 @@
+---
+layout: layouts/base-accessible.njk
+permalink: /projects/accessible.html
+assetPrefix: ".."
+pageTitle: "Open Source Projects — Accessible Plain Page — jarvisclark.com"
+pageDescription: "Plain accessible list of public open source projects by Anthony Clark."
+plainNav:
+  - href: ./index.html
+    label: Return to visual version
+  - href: ../accessible.html
+    label: Accessible home
+---
+      <h1>Open Source Projects</h1>
+      <p>Public open source projects by {{ site.author }}.</p>
+      <ul>
+        {%- for project in collections.projects | sortByOrder %}
+        <li>
+          <a href="{{ project.data.basePath | replace('/projects/', './') }}accessible.html">{{ project.data.title }} ({{ project.data.language }})</a>
+          — {{ project.data.description }}
+          (<a href="{{ project.data.repoUrl }}" rel="noopener noreferrer">Repository</a>)
+        </li>
+        {%- endfor %}
+      </ul>

@@ -119,7 +119,7 @@ The current CSP sets `img-src 'none'`. Inline article SVGs at build time via a c
   - Remove committed `docs/` once output parity and tests pass against `_site/`.
 - **Exit criteria:** Full visual/content parity with the existing landing page and calculator; `docs/` retired; all existing and new `node:test` gates pass against `_site/`.
 
-### Phase 2: Project Description Pages and Documentation Sections
+### Phase 2: Project Description Pages and Documentation Sections (Complete)
 
 - **Tasks:**
   - Add `src/projects/<slug>.md` collection feeding both homepage Open Source Bento cards and `/projects/<slug>/` (`index.html`, `accessible.html`, `index.html.md`).
@@ -127,7 +127,7 @@ The current CSP sets `img-src 'none'`. Inline article SVGs at build time via a c
   - Expand `/llms.txt` and `/llms-full.txt` into structured sections (Home, Projects, Docs, Tools).
 - **Exit criteria:** Adding a Markdown file under `src/projects/` or `src/docs/<project>/` automatically produces all three page outputs and updates `/llms.txt`, `/llms-full.txt`, and homepage links.
 
-### Phase 3: Technical Articles, Syntax Highlighting, and Accessible SVGs
+### Phase 3: Technical Articles, Syntax Highlighting, and Accessible SVGs (Complete)
 
 - **Tasks:**
   - Add `src/articles/<slug>.md` collection and `/articles/` index (`index.html`, `accessible.html`, `index.html.md`).
@@ -135,7 +135,7 @@ The current CSP sets `img-src 'none'`. Inline article SVGs at build time via a c
   - Implement build-time `svgFigure` shortcode/transform enforcing `<title>`/`<desc>` and emitting text equivalents in `accessible.html` and `index.html.md`.
 - **Exit criteria:** Sample article with code blocks and an inline SVG passes strict CSP (`style-src 'self'`, `img-src 'none'`), renders readable descriptions in `accessible.html` and `index.html.md`, and fails the build if SVG accessibility metadata is missing.
 
-### Phase 4: Standard.site Publication, Document Generation, and Remote PDS Sync
+### Phase 4: Standard.site Publication, Document Generation, and Remote PDS Sync (Complete)
 
 - **Tasks:**
   - Add `src/_data/publication.json` (`description`, `icon`, `basicTheme`) and `src/standard-site/` blob assets (`icon` ≥256×256 square, default/per-page `coverImage` <1 MB).

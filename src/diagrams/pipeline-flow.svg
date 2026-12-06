@@ -1,0 +1,26 @@
+<svg viewBox="0 0 720 220" xmlns="http://www.w3.org/2000/svg">
+  <title>Single-source Eleventy build pipeline</title>
+  <desc>One Markdown or JSON source under src/ is compiled by Eleventy into four outputs: visual index.html in _site/, zero-JS accessible.html in _site/, machine-readable index.html.md in _site/, and .cache/standard-site-manifest.json outside _site/.</desc>
+  <rect class="diag-box" x="18" y="72" width="144" height="76" rx="6" fill="none" stroke="currentColor" stroke-width="2"/>
+  <text class="diag-label" x="90" y="104" text-anchor="middle" fill="currentColor">src/</text>
+  <text class="diag-sub" x="90" y="126" text-anchor="middle" fill="currentColor">Markdown + JSON</text>
+
+  <path d="M162 110 H232" fill="none" stroke="currentColor" stroke-width="2" marker-end="none"/>
+  <rect class="diag-box" x="232" y="72" width="148" height="76" rx="6" fill="none" stroke="currentColor" stroke-width="2"/>
+  <text class="diag-label" x="306" y="104" text-anchor="middle" fill="currentColor">Eleventy</text>
+  <text class="diag-sub" x="306" y="126" text-anchor="middle" fill="currentColor">Build + Validate</text>
+
+  <path d="M380 110 H430 M430 34 V186 M430 34 H462 M430 85 H462 M430 135 H462 M430 186 H462" fill="none" stroke="currentColor" stroke-width="2"/>
+
+  <rect class="diag-out" x="462" y="14" width="240" height="40" rx="5" fill="none" stroke="currentColor" stroke-width="1.8"/>
+  <text class="diag-out-text" x="582" y="39" text-anchor="middle" fill="currentColor">_site/.../index.html</text>
+
+  <rect class="diag-out" x="462" y="65" width="240" height="40" rx="5" fill="none" stroke="currentColor" stroke-width="1.8"/>
+  <text class="diag-out-text" x="582" y="90" text-anchor="middle" fill="currentColor">_site/.../accessible.html</text>
+
+  <rect class="diag-out" x="462" y="115" width="240" height="40" rx="5" fill="none" stroke="currentColor" stroke-width="1.8"/>
+  <text class="diag-out-text" x="582" y="140" text-anchor="middle" fill="currentColor">_site/.../index.html.md</text>
+
+  <rect class="diag-out" x="462" y="166" width="240" height="40" rx="5" fill="none" stroke="currentColor" stroke-width="1.8"/>
+  <text class="diag-out-text" x="582" y="191" text-anchor="middle" fill="currentColor">.cache/standard-site-manifest.json</text>
+</svg>

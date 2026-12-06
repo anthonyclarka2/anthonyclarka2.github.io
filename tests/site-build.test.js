@@ -27,13 +27,40 @@ test('built _site/ contains only allowlisted publishable files and no source lea
     '.well-known/site.standard.publication',
     'CNAME',
     'accessible.html',
+    'articles/accessible.html',
+    'articles/index.html',
+    'articles/index.html.md',
+    'articles/single-source-accessible-eleventy/accessible.html',
+    'articles/single-source-accessible-eleventy/index.html',
+    'articles/single-source-accessible-eleventy/index.html.md',
     'assets/site.css',
     'assets/site.js',
     'assets/theme.js',
+    'docs/site/accessible.html',
+    'docs/site/authoring/accessible.html',
+    'docs/site/authoring/index.html',
+    'docs/site/authoring/index.html.md',
+    'docs/site/index.html',
+    'docs/site/index.html.md',
     'index.html',
     'index.html.md',
     'llms-full.txt',
     'llms.txt',
+    'projects/accessible.html',
+    'projects/example-phase-workflow/accessible.html',
+    'projects/example-phase-workflow/index.html',
+    'projects/example-phase-workflow/index.html.md',
+    'projects/getael/accessible.html',
+    'projects/getael/index.html',
+    'projects/getael/index.html.md',
+    'projects/index.html',
+    'projects/index.html.md',
+    'projects/keytog/accessible.html',
+    'projects/keytog/index.html',
+    'projects/keytog/index.html.md',
+    'projects/sothspell/accessible.html',
+    'projects/sothspell/index.html',
+    'projects/sothspell/index.html.md',
     'telescope-calculator/accessible.html',
     'telescope-calculator/calc.css',
     'telescope-calculator/calc.js',
@@ -52,12 +79,14 @@ test('every generated HTML page enforces strict CSP and advertises its Markdown 
 
   for (const relPath of htmlFiles) {
     const html = fs.readFileSync(path.join(SITE_DIR, relPath), 'utf8');
+    const cspMatch = html.match(/<meta http-equiv="Content-Security-Policy"[^>]*>/);
+    assert.ok(cspMatch, `${relPath} missing CSP meta tag`);
     assert.match(
-      html,
-      /<meta http-equiv="Content-Security-Policy"[^>]*default-src 'none'[^>]*style-src 'self'/,
+      cspMatch[0],
+      /default-src 'none'[^>]*style-src 'self'/,
       `${relPath} missing strict CSP`
     );
-    assert.doesNotMatch(html, /unsafe-inline/, `${relPath} must not allow unsafe-inline`);
+    assert.doesNotMatch(cspMatch[0], /unsafe-inline/, `${relPath} CSP must not allow unsafe-inline`);
     assert.doesNotMatch(html, /\sstyle\s*=/i, `${relPath} must not contain inline style=`);
     assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)[^>]*>/i, `${relPath} must not contain inline <script>`);
     assert.match(
@@ -112,7 +141,15 @@ test('/llms.txt and /llms-full.txt index valid Markdown pages and full content',
   const llmsFull = fs.readFileSync(path.join(SITE_DIR, 'llms-full.txt'), 'utf8');
 
   assert.match(llmsTxt, /^# jarvisclark\.com/m);
+  assert.match(llmsTxt, /^## Home/m);
+  assert.match(llmsTxt, /^## Projects/m);
+  assert.match(llmsTxt, /^## Documentation/m);
+  assert.match(llmsTxt, /^## Articles/m);
+  assert.match(llmsTxt, /^## Tools/m);
   assert.ok(llmsTxt.includes('https://www.jarvisclark.com/index.html.md'));
+  assert.ok(llmsTxt.includes('https://www.jarvisclark.com/projects/keytog/index.html.md'));
+  assert.ok(llmsTxt.includes('https://www.jarvisclark.com/docs/site/index.html.md'));
+  assert.ok(llmsTxt.includes('https://www.jarvisclark.com/articles/single-source-accessible-eleventy/index.html.md'));
   assert.ok(llmsTxt.includes('https://www.jarvisclark.com/telescope-calculator/index.html.md'));
 
   const urls = llmsTxt.match(/https:\/\/www\.jarvisclark\.com\/[^\s)]+/g) || [];

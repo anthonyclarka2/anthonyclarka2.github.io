@@ -1,6 +1,10 @@
 {
   "telescopeCalculator": {
     "slug": "telescope-calculator",
+    "standardSiteEligible": true,
+    "standardSiteRkey": "3n3yi7trtgclr",
+    "publishedAt": "2026-10-15T12:01:18Z",
+    "tags": ["optics", "astronomy", "calculator"],
     "title": "Interplanetary Telescope Resolution Calculator",
     "pageTitle": "Interplanetary Telescope Resolution Calculator — jarvisclark.com",
     "accessibleTitle": "Interplanetary Telescope Resolution Calculator — Accessible Overview — jarvisclark.com",

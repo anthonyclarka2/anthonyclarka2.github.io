@@ -1,0 +1,22 @@
+---
+layout: layouts/base-accessible.njk
+permalink: /articles/accessible.html
+assetPrefix: ".."
+pageTitle: "Technical Articles — Accessible Plain Page — jarvisclark.com"
+pageDescription: "Plain accessible index of technical articles by Anthony Clark."
+plainNav:
+  - href: ./index.html
+    label: Return to visual version
+  - href: ../accessible.html
+    label: Accessible home
+---
+      <h1>Technical Articles</h1>
+      <p>Technical articles by {{ site.author }}.</p>
+      <ul>
+        {%- for article in collections.articles | sortByOrder %}
+        <li>
+          <a href="{{ article.data.basePath | replace('/articles/', './') }}accessible.html">{{ article.data.title }}</a>
+          ({{ article.data.publishedAt.slice(0, 10) }}) — {{ article.data.description }}
+        </li>
+        {%- endfor %}
+      </ul>

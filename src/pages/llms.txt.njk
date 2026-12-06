@@ -1,15 +1,4 @@
 ---
 permalink: /llms.txt
 ---
-{{ llmsTxt(site, [
-  {
-    title: landing.about.name,
-    path: "/index.html.md",
-    description: landing.description
-  },
-  {
-    title: tools.telescopeCalculator.title,
-    path: "/telescope-calculator/index.html.md",
-    description: tools.telescopeCalculator.description
-  }
-]) | safe }}
+{{ buildLlmsTxt(site, landing, tools, collections) | safe }}
