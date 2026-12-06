@@ -1,0 +1,5 @@
+{
+  "layout": "layouts/doc.njk",
+  "tags": ["docs"],
+  "contentType": "doc"
+}

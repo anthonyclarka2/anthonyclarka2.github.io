@@ -119,7 +119,7 @@ The current CSP sets `img-src 'none'`. Inline article SVGs at build time via a c
   - Remove committed `docs/` once output parity and tests pass against `_site/`.
 - **Exit criteria:** Full visual/content parity with the existing landing page and calculator; `docs/` retired; all existing and new `node:test` gates pass against `_site/`.
 
-### Phase 2: Project Description Pages and Documentation Sections
+### Phase 2: Project Description Pages and Documentation Sections (Complete)
 
 - **Tasks:**
   - Add `src/projects/<slug>.md` collection feeding both homepage Open Source Bento cards and `/projects/<slug>/` (`index.html`, `accessible.html`, `index.html.md`).

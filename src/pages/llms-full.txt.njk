@@ -1,7 +1,4 @@
 ---
 permalink: /llms-full.txt
 ---
-{{ llmsFullTxt(site, [
-  landingMarkdown(landing, site),
-  toolMarkdown(tools.telescopeCalculator, site)
-]) | safe }}
+{{ buildLlmsFullTxt(site, landing, tools, collections) | safe }}

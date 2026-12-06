@@ -1,0 +1,6 @@
+{
+  "layout": "layouts/project.njk",
+  "tags": ["projects"],
+  "contentType": "project",
+  "standardSiteEligible": true
+}

@@ -1,0 +1,57 @@
+---
+pagination:
+  data: collections.multiOutputPages
+  size: 1
+  alias: item
+permalink: "{{ item.data.basePath }}accessible.html"
+layout: layouts/base-accessible.njk
+eleventyComputed:
+  assetPrefix: "{{ item.data.assetPrefix }}"
+  pageTitle: "{{ item.data.title | safe }} — Accessible Plain Page — jarvisclark.com"
+  pageDescription: "{{ item.data.description | safe }}"
+  plainNav:
+    - href: "./index.html"
+      label: "Return to visual version"
+    - href: "{{ item.data.assetPrefix }}/accessible.html"
+      label: "Accessible home"
+---
+      {%- if item.data.contentType == "doc" %}
+      {%- set nav = collections.docs | docNav(item.page) %}
+      <p class="plain-kicker">
+        {%- for crumb in nav.breadcrumbs %}
+          {%- if not loop.first %} / {% endif %}
+          {%- if crumb.current %}{{ crumb.label }}{% else %}<a href="{{ item.data.assetPrefix }}{{ crumb.accessibleHref }}">{{ crumb.label }}</a>{% endif %}
+        {%- endfor %}
+      </p>
+      {%- endif %}
+
+      <h1>{{ item.data.title }}</h1>
+      {%- if item.data.description %}
+      <p>{{ item.data.description }}</p>
+      {%- endif %}
+
+      {%- if item.data.contentType == "project" and item.data.repoUrl %}
+      <p>Language: {{ item.data.language }} · Repository: <a href="{{ item.data.repoUrl }}" rel="noopener noreferrer">{{ item.data.repoUrl }}</a></p>
+      {%- endif %}
+
+      {%- if item.data.contentType == "article" and item.data.publishedAt %}
+      <p>Published: {{ item.data.publishedAt.slice(0, 10) }}</p>
+      {%- endif %}
+
+      {{ item.content | accessibleHtml | safe }}
+
+      {%- if item.data.contentType == "doc" %}
+      {%- set nav = collections.docs | docNav(item.page) %}
+      <h2>{{ nav.projectTitle }} Pages</h2>
+      <ul>
+        {%- for entry in nav.sidebar %}
+        <li>
+          {%- if entry.active %}
+          <strong>{{ entry.title }} (current page)</strong>
+          {%- else %}
+          <a href="{{ item.data.assetPrefix }}{{ entry.accessibleUrl }}">{{ entry.title }}</a>
+          {%- endif %}
+        </li>
+        {%- endfor %}
+      </ul>
+      {%- endif %}

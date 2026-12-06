@@ -63,43 +63,5 @@
       "icon": "#ic-telescope",
       "color": "ic-apricot"
     }
-  ],
-  "projects": [
-    {
-      "name": "keytog",
-      "href": "https://github.com/anthonyclarka2/keytog",
-      "description": "ATProto Keybase in Rust.",
-      "language": "Rust",
-      "shortTag": "Rust",
-      "icon": "#ic-key",
-      "color": "ic-coral"
-    },
-    {
-      "name": "sothspell",
-      "href": "https://github.com/anthonyclarka2/sothspell",
-      "description": "An LLM-guided and narrated walkthrough of your codebase.",
-      "language": "TypeScript",
-      "shortTag": "TS",
-      "icon": "#ic-book",
-      "color": "ic-plum"
-    },
-    {
-      "name": "example-phase-workflow",
-      "href": "https://github.com/anthonyclarka2/example-phase-workflow",
-      "description": "An agentic command and workflow for implementing a phase of a roadmap.",
-      "language": "Workflow",
-      "shortTag": "Flow",
-      "icon": "#ic-nodes",
-      "color": "ic-sage"
-    },
-    {
-      "name": "getael",
-      "href": "https://tangled.org/zip.mu.social/getael",
-      "description": "Read-only macOS home directory disk usage cartography & APFS telemetry service.",
-      "language": "Rust",
-      "shortTag": "Rust",
-      "icon": "#ic-disk",
-      "color": "ic-blue"
-    }
   ]
 }

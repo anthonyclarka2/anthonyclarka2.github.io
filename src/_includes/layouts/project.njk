@@ -1,0 +1,34 @@
+---
+layout: layouts/base-visual.njk
+isSubpage: true
+plainHref: ./accessible.html
+plainLabel: Plain Accessible Page
+footerText: "Static HTML · Zero trackers · Auto light/dark"
+footerLinkHref: ./accessible.html
+footerLinkLabel: "Low-vision & screen-reader plain page"
+eleventyComputed:
+  pageTitle: "{{ title }} — Projects — jarvisclark.com"
+  pageDescription: "{{ description }}"
+---
+    <main id="main-content" class="content-stack">
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="{{ assetPrefix }}/">Home</a>
+        <span aria-hidden="true">/</span>
+        <a href="{{ assetPrefix }}/projects/">Projects</a>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">{{ title }}</span>
+      </nav>
+
+      <article class="win">
+        <h2 class="win-tab tab-sage">Project · {{ language }}</h2>
+        <div class="win-card content-prose">
+          <h1 class="content-title">{{ title }}</h1>
+          <div class="rb-rule" aria-hidden="true"></div>
+          <p class="content-lead">{{ description }}</p>
+          {{ content | safe }}
+          <p class="content-actions">
+            <a class="tool-cta" href="{{ repoUrl }}" rel="noopener noreferrer">View Source Repository ↗</a>
+          </p>
+        </div>
+      </article>
+    </main>

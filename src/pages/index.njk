@@ -72,25 +72,29 @@ eleventyComputed:
         <h2 id="oss-heading" class="win-tab tab-sage">04 · Open Source</h2>
         <div class="win-card">
           <ul class="row-list">
-            {%- for project in landing.projects %}
+            {%- for project in collections.projects | sortByOrder %}
             <li>
               <a class="row-link"
-                 href="{{ project.href }}"
+                 href="{{ project.data.repoUrl }}"
                  rel="noopener noreferrer"
                  data-repo-status="true"
-                 data-repo-name="{{ project.name }}"
-                 data-repo-lang="{{ project.language }}">
+                 data-repo-name="{{ project.data.title }}"
+                 data-repo-lang="{{ project.data.language }}">
                 <span class="row-left">
-                  <svg class="ic {{ project.color }}" width="22" height="22" aria-hidden="true"><use href="{{ project.icon }}"/></svg>
-                  <span><span class="row-title">{{ project.name }}</span> <span class="row-sub">— {{ project.description }}</span></span>
+                  <svg class="ic {{ project.data.color }}" width="22" height="22" aria-hidden="true"><use href="{{ project.data.icon }}"/></svg>
+                  <span><span class="row-title">{{ project.data.title }}</span> <span class="row-sub">— {{ project.data.description }}</span></span>
                 </span>
-                <span class="row-tag">{{ project.shortTag }}</span>
+                <span class="row-tag">{{ project.data.shortTag }}</span>
               </a>
             </li>
             {%- endfor %}
           </ul>
           <div id="oss-status" class="oss-status" aria-live="polite">
             Hover or focus a repository to inspect its path.
+          </div>
+          <div class="oss-links-row">
+            <a class="ctrl-link" href="./projects/">Project Pages →</a>
+            <a class="ctrl-link" href="./docs/site/">Site Docs →</a>
           </div>
         </div>
       </section>
