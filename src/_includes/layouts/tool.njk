@@ -23,6 +23,10 @@
 <body>
   <a class="skip-link" href="#{{ skipTarget or 'results' }}">{{ skipLabel or 'Skip to results' }}</a>
 
+  {%- if includeSprite %}
+  {% include "partials/svg-sprite.njk" %}
+  {%- endif %}
+
   <div class="page-shell calc-shell">
     {%- set isSubpage = true %}
     {%- set plainHref = '../accessible.html' %}

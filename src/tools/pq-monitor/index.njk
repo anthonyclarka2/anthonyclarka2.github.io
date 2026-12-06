@@ -1,6 +1,7 @@
 ---
 layout: layouts/tool.njk
 permalink: /pq-monitor/index.html
+includeSprite: true
 toolCss: monitor.css
 toolScripts:
   - status-data.js
@@ -24,6 +25,7 @@ eleventyComputed:
           <div class="monitor-head-grid">
             <div>
               <h1 class="monitor-title">Post-Quantum Cryptography Monitor</h1>
+              <div class="rb-rule" aria-hidden="true"></div>
               <p class="monitor-sub">
                 Tracks real-world PQ key exchange, commit/auth signing, and protocol adoption across Git, TLS, DNS, Email, and Messaging/VPNs.
                 Every snapshot is compiled statically at build time from scheduled weekly GitHub Actions probes under strict <code>connect-src 'none'</code>—refreshing this page never contacts upstream servers.
@@ -35,17 +37,39 @@ eleventyComputed:
               <span class="meta-pill">Schedule: Weekly Mon 09:00 UTC</span>
             </div>
           </div>
+        </div>
+      </section>
 
+      <section class="win monitor-domains" aria-labelledby="domains-heading">
+        <h2 id="domains-heading" class="win-tab tab-citrus">01 · Monitor Domains</h2>
+        <div class="win-card">
           <div id="domain-tabs" class="domain-tabs" role="tablist" aria-label="PQC monitoring domains">
             {%- for dom in pqMonitor.domainList %}
+            {%- set iconHref = '#ic-key' %}
+            {%- set iconColor = 'ic-sage' %}
+            {%- if dom.domain == 'tls' %}
+              {%- set iconHref = '#ic-lock' %}
+              {%- set iconColor = 'ic-apricot' %}
+            {%- elseif dom.domain == 'dns' %}
+              {%- set iconHref = '#ic-nodes' %}
+              {%- set iconColor = 'ic-blue' %}
+            {%- elseif dom.domain == 'email' %}
+              {%- set iconHref = '#ic-comms' %}
+              {%- set iconColor = 'ic-coral' %}
+            {%- elseif dom.domain == 'messaging' %}
+              {%- set iconHref = '#ic-shield' %}
+              {%- set iconColor = 'ic-plum' %}
+            {%- endif %}
             <button type="button"
-                    class="domain-tab"
+                    class="domain-tab domain-tab-{{ dom.domain }}"
                     role="tab"
                     id="tab-{{ dom.domain }}"
                     aria-controls="panel-{{ dom.domain }}"
                     aria-selected="{% if loop.first %}true{% else %}false{% endif %}"
                     data-domain="{{ dom.domain }}">
-              {{ dom.title }}
+              <svg class="ic {{ iconColor }}" width="24" height="24" aria-hidden="true"><use href="{{ iconHref }}"/></svg>
+              <span class="domain-tab-label">{{ dom.title }}</span>
+              <span class="domain-tab-arrow" aria-hidden="true">▸</span>
             </button>
             {%- endfor %}
           </div>
@@ -63,67 +87,82 @@ eleventyComputed:
                aria-labelledby="tab-{{ dom.domain }}"
                {% if not loop.first %}hidden{% endif %}>
         {%- if dom.domain == 'git' %}
-        <section id="host-switcher" class="host-bar" aria-label="Remote Git host selector">
-          <div class="host-bar-left">
-            <button type="button" id="prev-host-btn" class="btn" aria-label="Previous remote host">◄ Previous</button>
-            <div id="host-pills" class="host-pills" role="group" aria-label="Choose remote host"></div>
-            <button type="button" id="next-host-btn" class="btn" aria-label="Next remote host">Next ►</button>
-          </div>
-          <div class="host-select-wrap">
-            <label for="host-select">Remote host:</label>
-            <select id="host-select" class="host-select"></select>
-          </div>
-        </section>
-
-        <section id="compliance-stage" aria-label="Architecture compliance view">
-          <div id="diagram-stage" class="stage-card">
-            <div id="diagram-mount" class="diagram-scroll"></div>
-          </div>
-          <div id="accessible-stage"></div>
-        </section>
-
-        <section id="chain-summary" class="chain-strip" aria-label="End-to-end chain readiness"></section>
-
-        <section id="detail-inspector" class="inspector" aria-label="Selected component details"></section>
-
-        <section id="provider-matrix" class="section-card" aria-labelledby="matrix-heading">
-          <h2 id="matrix-heading">All Tracked Remote Git Providers</h2>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">Provider</th>
-                  <th scope="col">PQ Commit Verification</th>
-                  <th scope="col">PQ git+ssh User Auth</th>
-                  <th scope="col">SSH Transport KEX</th>
-                </tr>
-              </thead>
-              <tbody id="matrix-body"></tbody>
-            </table>
-          </div>
-        </section>
-
-        <section class="section-card" aria-label="Client-side verification limits and local macOS audit">
-          <details class="local-audit">
-            <summary>Why browsers cannot verify this directly &amp; how to audit your Mac locally</summary>
-            <p>
-              Web browsers cannot open raw TCP port 22 to inspect SSH <code>KEXINIT</code> banners,
-              invoke local <code>/usr/bin/ssh</code>, <code>/opt/homebrew/bin/ssh</code>, or <code>gpg-agent</code>,
-              or query a YubiKey OpenPGP smart card applet without explicit host-side tooling.
-              This site pairs a weekly GitHub Actions SSH &amp; documentation verifier with an optional
-              read-only local script you can run on macOS.
-            </p>
-            <p><strong>1. Run the read-only local audit (no network, no private key access):</strong></p>
-            <pre class="code-box">curl -fsSL https://jarvisclark.com/pq-monitor/check-pq.sh | sh</pre>
-            <p>Or locally from this repository: <code>sh src/tools/pq-monitor/check-pq.sh</code> (<a href="check-pq.sh" target="_blank" rel="noopener noreferrer">view check-pq.sh ↗</a>).</p>
-            <label for="audit-json-input"><strong>2. Paste the JSON output below to overlay your Mac's actual status:</strong></label>
-            <textarea id="audit-json-input" class="audit-input" placeholder='{"macosOpenSsh": ...}'></textarea>
-            <div class="audit-actions">
-              <button type="button" id="apply-audit-btn" class="btn btn-primary">Apply local audit JSON</button>
-              <button type="button" id="clear-audit-btn" class="btn">Clear local overlay</button>
+        <section class="win" aria-labelledby="git-arch-heading">
+          <h2 id="git-arch-heading" class="win-tab tab-blue">02 · Remote Host &amp; Architecture</h2>
+          <div class="win-card">
+            <div id="host-switcher" class="host-bar" role="region" aria-label="Remote Git host selector">
+              <div class="host-bar-left">
+                <button type="button" id="prev-host-btn" class="btn" aria-label="Previous remote host">◄ Previous</button>
+                <div id="host-pills" class="host-pills" role="group" aria-label="Choose remote host"></div>
+                <button type="button" id="next-host-btn" class="btn" aria-label="Next remote host">Next ►</button>
+              </div>
+              <div class="host-select-wrap">
+                <label for="host-select">Remote host:</label>
+                <select id="host-select" class="host-select"></select>
+              </div>
             </div>
-            <p id="audit-feedback" class="audit-feedback" role="status"></p>
-          </details>
+
+            <div id="compliance-stage" aria-label="Architecture compliance view">
+              <div id="diagram-stage" class="stage-card">
+                <div id="diagram-mount" class="diagram-scroll"></div>
+              </div>
+              <div id="accessible-stage"></div>
+            </div>
+
+            <div id="chain-summary" class="chain-strip" aria-label="End-to-end chain readiness"></div>
+          </div>
+        </section>
+
+        <section class="win" aria-labelledby="inspector-heading">
+          <h2 id="inspector-heading" class="win-tab tab-apricot">03 · Selected Component Details</h2>
+          <div class="win-card">
+            <div id="detail-inspector" class="inspector"></div>
+          </div>
+        </section>
+
+        <section id="provider-matrix" class="win" aria-labelledby="matrix-heading">
+          <h2 id="matrix-heading" class="win-tab tab-sage">04 · Check Results — Remote Git Providers</h2>
+          <div class="win-card">
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Provider</th>
+                    <th scope="col">PQ Commit Verification</th>
+                    <th scope="col">PQ git+ssh User Auth</th>
+                    <th scope="col">SSH Transport KEX</th>
+                  </tr>
+                </thead>
+                <tbody id="matrix-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section class="win" aria-labelledby="local-audit-heading">
+          <h2 id="local-audit-heading" class="win-tab tab-citrus">05 · Local macOS Audit</h2>
+          <div class="win-card">
+            <details class="local-audit">
+              <summary>Why browsers cannot verify this directly &amp; how to audit your Mac locally</summary>
+              <p>
+                Web browsers cannot open raw TCP port 22 to inspect SSH <code>KEXINIT</code> banners,
+                invoke local <code>/usr/bin/ssh</code>, <code>/opt/homebrew/bin/ssh</code>, or <code>gpg-agent</code>,
+                or query a YubiKey OpenPGP smart card applet without explicit host-side tooling.
+                This site pairs a weekly GitHub Actions SSH &amp; documentation verifier with an optional
+                read-only local script you can run on macOS.
+              </p>
+              <p><strong>1. Run the read-only local audit (no network, no private key access):</strong></p>
+              <pre class="code-box">curl -fsSL https://jarvisclark.com/pq-monitor/check-pq.sh | sh</pre>
+              <p>Or locally from this repository: <code>sh src/tools/pq-monitor/check-pq.sh</code> (<a href="check-pq.sh" target="_blank" rel="noopener noreferrer">view check-pq.sh ↗</a>).</p>
+              <label for="audit-json-input"><strong>2. Paste the JSON output below to overlay your Mac's actual status:</strong></label>
+              <textarea id="audit-json-input" class="audit-input" placeholder='{"macosOpenSsh": ...}'></textarea>
+              <div class="audit-actions">
+                <button type="button" id="apply-audit-btn" class="btn btn-primary">Apply local audit JSON</button>
+                <button type="button" id="clear-audit-btn" class="btn">Clear local overlay</button>
+              </div>
+              <p id="audit-feedback" class="audit-feedback" role="status"></p>
+            </details>
+          </div>
         </section>
         {%- else %}
         <div id="domain-mount-{{ dom.domain }}" class="domain-dynamic-mount"></div>
