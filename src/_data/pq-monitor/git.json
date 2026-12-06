@@ -1,0 +1,280 @@
+{
+  "schemaVersion": 1,
+  "domain": "git",
+  "title": "Git, SSH & YubiKey",
+  "description": "Tracks post-quantum authentication and commit signing keys (plus ML-KEM SSH transport) across YubiKey OpenPGP subkeys, GnuPG gpg-agent, macOS & Homebrew OpenSSH, and 6 Git hosting providers.",
+  "lastChanged": "2026-12-06",
+  "components": {
+    "yubikey-storage": {
+      "id": "yubikey-storage",
+      "title": "YubiKey OpenPGP Subkeys",
+      "shortTitle": "PQ Auth Subkey",
+      "subtitle": "OpenPGP smart card storage (#1)",
+      "verificationMethod": "spec-and-release",
+      "compliant": false,
+      "algorithms": [
+        "RSA 2048/4096",
+        "ECC (Ed25519 / NIST P-256/384)"
+      ],
+      "summary": "Shipping YubiKey 5 (firmware 5.7.x) OpenPGP 3.4 applet supports classical RSA and ECC keys only; Yubico's PQC-ready hardware beta targets FIDO2 and PIV.",
+      "caveats": [
+        "Existing YubiKey 5 secure elements lack RAM/ROM for lattice-based ML-DSA / ML-KEM OpenPGP keys and cannot be upgraded via firmware.",
+        "IETF RFC 9980 defines Post-Quantum Cryptography in OpenPGP, awaiting shipping hardware smart card support."
+      ],
+      "docUrl": "https://docs.yubico.com/hardware/yubikey/yk-tech-manual/yk5-apps-openpgp.html",
+      "secondaryDocUrl": "https://datatracker.ietf.org/doc/rfc9980/"
+    },
+    "yubikey-commit-sign": {
+      "id": "yubikey-commit-sign",
+      "title": "YubiKey PQ Commit Signing",
+      "shortTitle": "PQ Signing Subkey",
+      "subtitle": "Hardware-backed Git signing (#2)",
+      "verificationMethod": "spec-and-release",
+      "compliant": false,
+      "algorithms": [
+        "Classical OpenPGP [S] subkey only"
+      ],
+      "summary": "Cannot sign Git commits with a hardware-resident PQ OpenPGP subkey yet; blocked by YubiKey OpenPGP firmware and GnuPG PQ signing support.",
+      "caveats": [
+        "Both hardware OpenPGP applet support and GnuPG PQ signature generation must ship before hardware-backed PQ commit signing works."
+      ],
+      "docUrl": "https://docs.yubico.com/hardware/yubikey/yk-tech-manual/yk5-apps-openpgp.html",
+      "secondaryDocUrl": "https://datatracker.ietf.org/doc/rfc9980/"
+    },
+    "gpg-agent": {
+      "id": "gpg-agent",
+      "title": "GnuPG gpg-agent",
+      "shortTitle": "gpg-agent",
+      "subtitle": "GnuPG 2.5+ daemon (#3)",
+      "verificationMethod": "spec-and-release",
+      "compliant": false,
+      "algorithms": [
+        "Kyber (encryption subkeys only)",
+        "RSA",
+        "ECDSA",
+        "EDDSA"
+      ],
+      "summary": "GnuPG 2.5.24 supports Kyber (ML-KEM) encryption subkeys only (Pubkey: RSA, Kyber, ELG, DSA, ECDH, ECDSA, EDDSA); no ML-DSA signing or PQ ssh-agent authentication keys yet.",
+      "caveats": [
+        "enable-ssh-support in gpg-agent handles classical SSH keys (Ed25519/RSA/ECDSA) only.",
+        "GnuPG 2.5 uses LibrePGP v5 structures rather than IETF RFC 9980 v6 OpenPGP."
+      ],
+      "docUrl": "https://gnupg.org/documentation/manuals/gnupg/Invoking-GPG_002dAGENT.html",
+      "secondaryDocUrl": "https://www.gnupg.org/documentation/manuals/gnupg/Agent-Options.html"
+    },
+    "macos-openssh": {
+      "id": "macos-openssh",
+      "title": "Apple macOS OpenSSH",
+      "shortTitle": "Apple macOS OpenSSH",
+      "subtitle": "/usr/bin/ssh (OpenSSH 10.5p1) (#6)",
+      "verificationMethod": "spec-and-release",
+      "compliant": true,
+      "keyAlgorithms": [
+        "ssh-mldsa44-ed25519@openssh.com",
+        "ssh-mldsa44-ed25519-cert-v01@openssh.com"
+      ],
+      "kex": {
+        "supported": true,
+        "label": "KEX: mlkem768*",
+        "algorithms": [
+          "mlkem768x25519-sha256",
+          "mlkem768nistp256-sha256",
+          "sntrup761x25519-sha512"
+        ]
+      },
+      "summary": "macOS system /usr/bin/ssh (OpenSSH 10.5p1) supports hybrid PQ keys (ssh-mldsa44-ed25519@openssh.com) and ML-KEM key exchange.",
+      "caveats": [
+        "Uses vendor-suffixed @openssh.com ML-DSA key type name in OpenSSH 10.5p1.",
+        "/etc/ssh/crypto/apple.conf prepends classical ^ecdh-sha2-nistp256 ahead of mlkem768 unless overridden in ~/.ssh/config."
+      ],
+      "docUrl": "https://support.apple.com/guide/security/welcome/web",
+      "skipLinkCheck": true
+    },
+    "homebrew-openssh": {
+      "id": "homebrew-openssh",
+      "title": "Homebrew OpenSSH",
+      "shortTitle": "Homebrew OpenSSH",
+      "subtitle": "/opt/homebrew/bin/ssh (OpenSSH 10.6p2) (#7)",
+      "verificationMethod": "live-probe",
+      "compliant": true,
+      "keyAlgorithms": [
+        "ssh-mldsa44-ed25519",
+        "ssh-mldsa44-ed25519-cert"
+      ],
+      "kex": {
+        "supported": true,
+        "label": "KEX: mlkem768",
+        "algorithms": [
+          "mlkem768x25519-sha256",
+          "mlkem768nistp256-sha256",
+          "sntrup761x25519-sha512"
+        ]
+      },
+      "summary": "Homebrew OpenSSH (10.6p2) supports standardized ssh-mldsa44-ed25519 authentication keys and defaults to mlkem768x25519-sha256 transport KEX without macOS crypto overrides.",
+      "caveats": [
+        "Requires /opt/homebrew/bin ahead of /usr/bin in PATH so git and shells pick up Homebrew ssh instead of Apple's system binary."
+      ],
+      "docUrl": "https://formulae.brew.sh/formula/openssh",
+      "secondaryDocUrl": "https://github.com/openssh/openssh-portable"
+    }
+  },
+  "hosts": [
+    {
+      "id": "github",
+      "name": "GitHub",
+      "sshHost": "github.com",
+      "sshBanner": "SSH-2.0-91c8027f",
+      "commitVerify": {
+        "verificationMethod": "spec-and-release",
+        "compliant": false,
+        "summary": "Verifies classical GPG, SSH, and S/MIME commit signatures only; rejects PQ OpenPGP subkeys and ML-DSA keys.",
+        "docUrl": "https://docs.github.com/en/authentication/managing-commit-signature-verification/about-commit-signature-verification"
+      },
+      "sshAuth": {
+        "verificationMethod": "spec-and-release",
+        "compliant": false,
+        "summary": "Accepts classical SSH user authentication keys only (RSA 3072+, ECDSA, Ed25519, FIDO2).",
+        "docUrl": "https://docs.github.com/en/authentication/connecting-to-github-with-ssh/about-ssh",
+        "kexDocUrl": "https://github.blog/engineering/platform-security/post-quantum-security-for-ssh-access-on-github/"
+      },
+      "kex": {
+        "supported": true,
+        "label": "KEX: mlkem768",
+        "algorithms": [
+          "mlkem768x25519-sha256",
+          "sntrup761x25519-sha512",
+          "sntrup761x25519-sha512@openssh.com"
+        ]
+      }
+    },
+    {
+      "id": "tangled",
+      "name": "Tangled.org",
+      "sshHost": "tangled.org",
+      "sshBanner": "SSH-2.0-russh_0.61.2",
+      "commitVerify": {
+        "verificationMethod": "spec-and-release",
+        "compliant": false,
+        "summary": "Tangled's frontend does not yet display verified commit signature badges for classical or PQ keys.",
+        "docUrl": "https://tangled.org/docs/troubleshooting/"
+      },
+      "sshAuth": {
+        "verificationMethod": "spec-and-release",
+        "compliant": false,
+        "summary": "Authenticates git+ssh via classical SSH public keys stored on ATProto PDS (sh.tangled.publicKey); no PQ auth keys yet.",
+        "docUrl": "https://tangled.org/docs/guides/signing-commits/"
+      },
+      "kex": {
+        "supported": true,
+        "label": "KEX: mlkem768",
+        "algorithms": [
+          "mlkem768x25519-sha256"
+        ]
+      }
+    },
+    {
+      "id": "gitlab",
+      "name": "GitLab",
+      "sshHost": "gitlab.com",
+      "sshBanner": "SSH-2.0-GitLab-SSHD",
+      "commitVerify": {
+        "verificationMethod": "spec-and-release",
+        "compliant": false,
+        "summary": "Verifies classical GPG, SSH, and X.509 commit signatures; no PQ signature algorithms yet.",
+        "docUrl": "https://docs.gitlab.com/user/project/repository/signed_commits/"
+      },
+      "sshAuth": {
+        "verificationMethod": "spec-and-release",
+        "compliant": false,
+        "summary": "Accepts classical SSH user authentication keys only; transport uses hybrid PQ KEX.",
+        "docUrl": "https://docs.gitlab.com/user/ssh/"
+      },
+      "kex": {
+        "supported": true,
+        "label": "KEX: mlkem768",
+        "algorithms": [
+          "mlkem768x25519-sha256"
+        ]
+      }
+    },
+    {
+      "id": "codeberg",
+      "name": "Codeberg (Forgejo)",
+      "sshHost": "codeberg.org",
+      "sshBanner": "SSH-2.0-OpenSSH_10.0p2 Debian-7+deb13u4",
+      "commitVerify": {
+        "verificationMethod": "spec-and-release",
+        "compliant": false,
+        "summary": "Forgejo verifies classical GPG and SSH signatures; PQ signing algorithms are not yet supported.",
+        "docUrl": "https://docs.codeberg.org/security/gpg-key/"
+      },
+      "sshAuth": {
+        "verificationMethod": "spec-and-release",
+        "compliant": false,
+        "summary": "Accepts classical SSH user keys only; SSH transport negotiates hybrid PQ KEX.",
+        "docUrl": "https://docs.codeberg.org/security/ssh-key/"
+      },
+      "kex": {
+        "supported": true,
+        "label": "KEX: mlkem768",
+        "algorithms": [
+          "mlkem768x25519-sha256",
+          "sntrup761x25519-sha512",
+          "sntrup761x25519-sha512@openssh.com"
+        ]
+      }
+    },
+    {
+      "id": "bitbucket",
+      "name": "Bitbucket Cloud",
+      "sshHost": "bitbucket.org",
+      "sshBanner": "SSH-2.0-conker_761dff656e-17539 bb283150fcd5",
+      "commitVerify": {
+        "verificationMethod": "spec-and-release",
+        "compliant": false,
+        "summary": "Supports classical GPG and SSH commit signing only; no PQ key verification yet.",
+        "docUrl": "https://support.atlassian.com/bitbucket-cloud/docs/use-gpg-keys-to-sign-commits/"
+      },
+      "sshAuth": {
+        "verificationMethod": "spec-and-release",
+        "compliant": false,
+        "summary": "Accepts classical SSH user keys only; transport advertises ML-KEM hybrid KEX.",
+        "docUrl": "https://support.atlassian.com/bitbucket-cloud/docs/configure-ssh-and-two-step-verification/"
+      },
+      "kex": {
+        "supported": true,
+        "label": "KEX: mlkem768",
+        "algorithms": [
+          "mlkem768x25519-sha256"
+        ]
+      }
+    },
+    {
+      "id": "sourcehut",
+      "name": "SourceHut",
+      "sshHost": "git.sr.ht",
+      "sshBanner": "SSH-2.0-OpenSSH_10.3",
+      "commitVerify": {
+        "verificationMethod": "spec-and-release",
+        "compliant": false,
+        "summary": "Verifies classical PGP/SSH keys; no PQ commit signature verification yet.",
+        "docUrl": "https://man.sr.ht/git.sr.ht/"
+      },
+      "sshAuth": {
+        "verificationMethod": "spec-and-release",
+        "compliant": false,
+        "summary": "Accepts classical SSH user keys only; OpenSSH 10.3 transport advertises ML-KEM hybrid KEX.",
+        "docUrl": "https://man.sr.ht/tutorials/set-up-account-and-git.md"
+      },
+      "kex": {
+        "supported": true,
+        "label": "KEX: mlkem768",
+        "algorithms": [
+          "mlkem768x25519-sha256",
+          "sntrup761x25519-sha512",
+          "sntrup761x25519-sha512@openssh.com"
+        ]
+      }
+    }
+  ]
+}

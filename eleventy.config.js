@@ -91,13 +91,11 @@ function buildStructuredLlmsTxt(site, landing, tools, collections) {
     },
     {
       heading: 'Tools',
-      entries: [
-        {
-          title: tools.telescopeCalculator.title,
-          path: '/telescope-calculator/index.html.md',
-          description: tools.telescopeCalculator.description,
-        },
-      ],
+      entries: Object.values(tools).map((tool) => ({
+        title: tool.title,
+        path: `/${tool.slug}/index.html.md`,
+        description: tool.description,
+      })),
     },
   ];
 
@@ -115,7 +113,7 @@ function buildStructuredLlmsFullTxt(site, landing, tools, collections) {
     ...projects.map((item) => renderMultiOutputMarkdown(item, site)),
     ...docs.map((item) => renderMultiOutputMarkdown(item, site, { transformBody: expandSvgShortcodesInMarkdown })),
     ...articles.map((item) => renderMultiOutputMarkdown(item, site, { transformBody: expandSvgShortcodesInMarkdown })),
-    renderToolMarkdown(tools.telescopeCalculator, site),
+    ...Object.values(tools).map((tool) => renderToolMarkdown(tool, site)),
   ];
 
   return renderLlmsFullTxt(site, sections);
@@ -136,6 +134,24 @@ module.exports = function (eleventyConfig) {
   });
   eleventyConfig.addPassthroughCopy({
     'src/tools/telescope-calculator/calc.js': 'telescope-calculator/calc.js',
+  });
+  eleventyConfig.addPassthroughCopy({
+    'src/tools/pq-monitor/monitor.css': 'pq-monitor/monitor.css',
+  });
+  eleventyConfig.addPassthroughCopy({
+    'src/tools/pq-monitor/git-model.js': 'pq-monitor/git-model.js',
+  });
+  eleventyConfig.addPassthroughCopy({
+    'src/tools/pq-monitor/git-diagram.js': 'pq-monitor/git-diagram.js',
+  });
+  eleventyConfig.addPassthroughCopy({
+    'src/tools/pq-monitor/git-accessible.js': 'pq-monitor/git-accessible.js',
+  });
+  eleventyConfig.addPassthroughCopy({
+    'src/tools/pq-monitor/monitor.js': 'pq-monitor/monitor.js',
+  });
+  eleventyConfig.addPassthroughCopy({
+    'src/tools/pq-monitor/check-pq.sh': 'pq-monitor/check-pq.sh',
   });
 
   eleventyConfig.setLibrary('md', createMarkdownEngine());
