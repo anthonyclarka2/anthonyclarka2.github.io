@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { runWithConcurrency, fetchPolite, semanticEqual } = require('./pq-probes/polite.js');
 const { probeSshHost, fetchHomebrewOpenSsh, reconcileGitStatus } = require('./pq-probes/ssh-kex.js');
+const { probeTlsEndpoint, inspectTlsCertificate, reconcileTlsStatus } = require('./pq-probes/tls-kex.js');
 
 const DATA_DIR = path.resolve(__dirname, '../src/_data/pq-monitor');
 const VALIDATOR_CACHE_PATH = path.resolve(__dirname, '../.cache/pq-http-validators.json');
@@ -120,8 +121,57 @@ async function verifyGitDomain(manifest, validators) {
   };
 }
 
+async function verifyTlsDomain(manifest, validators) {
+  const targets = manifest.targets || [];
+  const probeResults = await runWithConcurrency(
+    targets,
+    async (t) => {
+      const kex = await probeTlsEndpoint({ host: t.host, port: t.port || 443 });
+      const cert = await inspectTlsCertificate({ host: t.host, port: t.port || 443 });
+      return { id: t.id, host: t.host, kex, cert };
+    },
+    { maxConcurrency: 2, minDelayMs: 600, getHost: (t) => t.host }
+  );
+  const probeMap = new Map(probeResults.map((r) => [r.id, r]));
+
+  const urls = targets.filter((t) => !t.skipLinkCheck && t.docUrl).map((t) => t.docUrl);
+  const linkResults = await checkUrlsPolitely(urls, validators);
+
+  let probeSuccesses = 0;
+  let probeFailures = 0;
+  for (const r of probeResults) {
+    if (r.kex && r.kex.ok) {
+      probeSuccesses += 1;
+      process.stdout.write(
+        `[tls] TLS OK: ${r.host} (${r.kex.tlsVersion}, group=${r.kex.selectedGroup}, pq=${r.kex.pqKexSupported})\n`
+      );
+    } else {
+      probeFailures += 1;
+      process.stderr.write(`[tls] TLS WARN (preserving last-known-good): ${r.host}: ${r.kex && r.kex.error}\n`);
+    }
+  }
+
+  let docFailures = 0;
+  for (const l of linkResults) {
+    if (l.ok) {
+      process.stdout.write(`[tls] DOC OK (${l.status}${l.notModified ? ' cached' : ''}): ${l.url}\n`);
+    } else {
+      docFailures += 1;
+      process.stderr.write(`[tls] DOC WARN: ${l.url} (${l.status || l.error})\n`);
+    }
+  }
+
+  return {
+    next: reconcileTlsStatus(manifest, probeMap),
+    allLiveProbesFailed: targets.length > 0 && probeSuccesses === 0,
+    probeFailures,
+    docFailures,
+  };
+}
+
 const DOMAIN_VERIFIERS = {
   git: verifyGitDomain,
+  tls: verifyTlsDomain,
 };
 
 function parseArgs(argv) {

@@ -12,6 +12,8 @@ plainNav:
     label: Launch interactive monitor
   - href: "#domain-git"
     label: Git, SSH & YubiKey
+  - href: "#domain-tls"
+    label: TLS / HTTPS
   - href: "#notes"
     label: Architecture & Notes
   - href: "#references"
@@ -62,6 +64,33 @@ eleventyComputed:
             <td>{% if host.commitVerify.compliant %}Compliant{% else %}Not compliant{% endif %} [{{ host.commitVerify.verificationMethod }}]</td>
             <td>{% if host.sshAuth.compliant %}Compliant{% else %}Not compliant{% endif %} [{{ host.sshAuth.verificationMethod }}]</td>
             <td>{% if host.kex and host.kex.supported %}{{ host.kex.label }} ({{ host.kex.algorithms | join(", ") }}){% else %}Classical{% endif %} [{{ host.kex.verificationMethod }}]</td>
+          </tr>
+          {%- endfor %}
+        </tbody>
+      </table>
+      {%- endif %}
+
+      {%- if pqMonitor.domains.tls %}
+      <h2 id="domain-tls">{{ pqMonitor.domains.tls.title }}</h2>
+      <p>{{ pqMonitor.domains.tls.description }}</p>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Endpoint</th>
+            <th scope="col">TLS Version</th>
+            <th scope="col">Negotiated Key Share</th>
+            <th scope="col">PQ KEX</th>
+            <th scope="col">Cert Issuer</th>
+          </tr>
+        </thead>
+        <tbody>
+          {%- for t in pqMonitor.domains.tls.targets %}
+          <tr>
+            <th scope="row">{{ t.name }} (<code>{{ t.host }}</code>) [{{ t.verificationMethod }}]</th>
+            <td>{{ t.tlsVersion }}</td>
+            <td><code>{{ t.selectedGroup }}</code></td>
+            <td>{% if t.pqKexSupported %}Protected{% else %}Classical{% endif %}</td>
+            <td>{{ t.certIssuer }} (<a href="{{ t.docUrl }}" rel="noopener noreferrer">Docs</a>)</td>
           </tr>
           {%- endfor %}
         </tbody>

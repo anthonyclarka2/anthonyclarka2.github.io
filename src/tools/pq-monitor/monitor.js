@@ -309,6 +309,48 @@
     }
   }
 
+  function renderTlsDomain() {
+    const mount = $('domain-mount-tls');
+    const tls = data.domains.tls;
+    if (!mount || !tls) return;
+    const targets = tls.targets || [];
+    const pqCount = targets.filter((t) => t.pqKexSupported).length;
+    const rows = targets.map((t) => `<tr>
+  <th scope="row">${escapeHtml(t.name)} <span class="method-badge">${escapeHtml(t.verificationMethod)}</span></th>
+  <td><code>${escapeHtml(t.host)}:${t.port || 443}</code></td>
+  <td>${escapeHtml(t.tlsVersion)} · <code>${escapeHtml(t.selectedGroup)}</code></td>
+  <td>${statusPill(t.pqKexSupported, 'PQ KEX', 'Classical')}</td>
+  <td>${escapeHtml(t.certIssuer || 'Unknown')} <a href="${escapeHtml(t.docUrl)}" target="_blank" rel="noopener noreferrer">Docs ↗</a></td>
+</tr>`).join('');
+
+    mount.innerHTML = `
+      <div class="chain-strip">
+        <div class="chain-card"><div><div class="chain-label">Endpoints with PQ KEX</div><div class="chain-sub">X25519MLKEM768 / ML-KEM</div></div><span class="status-pill is-compliant">${pqCount} / ${targets.length}</span></div>
+        <div class="chain-card"><div><div class="chain-label">PQ Leaf Certificates</div><div class="chain-sub">ML-DSA / SLH-DSA WebPKI</div></div>${statusPill(false, 'Supported', 'Classical CA')}</div>
+        <div class="chain-card"><div><div class="chain-label">Probe Method</div><div class="chain-sub">Weekly RFC 8446 ClientHello</div></div><span class="method-badge">live-probe</span></div>
+      </div>
+      <section class="section-card" aria-labelledby="tls-table-heading">
+        <h2 id="tls-table-heading">${escapeHtml(tls.title)} Endpoints</h2>
+        <p>${escapeHtml(tls.description)}</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Target</th>
+                <th scope="col">Host</th>
+                <th scope="col">Negotiated Group</th>
+                <th scope="col">PQ Transport</th>
+                <th scope="col">Certificate</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+      </section>
+    `;
+  }
+
   bindEvents();
   renderGitDomain();
+  renderTlsDomain();
 })();
