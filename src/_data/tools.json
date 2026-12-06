@@ -83,18 +83,18 @@
     "standardSiteEligible": true,
     "standardSiteRkey": "3n3ysbswxx2wj",
     "publishedAt": "2026-12-06T12:15:00Z",
-    "tags": ["post-quantum", "cryptography", "security", "openssh", "git"],
+    "tags": ["post-quantum", "cryptography", "security", "tls", "dns", "openssh", "git"],
     "title": "Post-Quantum Cryptography Monitor",
     "pageTitle": "Post-Quantum Cryptography Monitor — jarvisclark.com",
     "accessibleTitle": "Post-Quantum Cryptography Monitor — Accessible Overview — jarvisclark.com",
     "interactiveLabel": "Interactive monitor",
-    "description": "Visitor-isolated, scheduled post-quantum cryptography readiness tracker covering Git/SSH/YubiKey (with phased expansion to TLS, DNS, Email, and Messaging/VPNs).",
+    "description": "Visitor-isolated, scheduled post-quantum cryptography readiness tracker covering Git/SSH/YubiKey, TLS/HTTPS, DNS, Email, and Messaging/VPNs.",
     "summary": "Tracks post-quantum cryptography readiness from verified weekly GitHub Actions probes and official specifications, compiled statically at build time under strict connect-src 'none' CSP so visitor page refreshes never trigger upstream probes.",
     "controls": [
       {
         "section": "Domain Switcher",
         "items": [
-          "Select between tracked PQC domains (Git, SSH & YubiKey in Phase 1)"
+          "Switch between Git/SSH/YubiKey, TLS/HTTPS, DNS, Email, and Messaging & VPNs"
         ]
       },
       {
@@ -103,6 +103,13 @@
           "Remote Git host selector (GitHub, Tangled.org, GitLab, Codeberg, Bitbucket Cloud, SourceHut)",
           "Interactive architecture diagram and Screen Reader & Low-Vision linearized flow",
           "Optional local macOS audit JSON overlay via read-only check-pq.sh"
+        ]
+      },
+      {
+        "section": "TLS, DNS, Email & Messaging/VPNs",
+        "items": [
+          "TLS 1.3 X25519MLKEM768 key-share negotiation across web, DoT/DoH, and SMTPS/STARTTLS/IMAPS endpoints",
+          "DoH email transport policies (MX, MTA-STS, DANE/TLSA, DMARC) and OpenPGP/S/MIME/Messaging/VPN spec-and-release tracking"
         ]
       }
     ],

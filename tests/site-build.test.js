@@ -126,11 +126,21 @@ test('every accessible.html is zero-JS, semantic, and paired with index.html and
   }
 });
 
-test('pq-monitor enforces connect-src none and zero runtime fetch()', () => {
-  const html = fs.readFileSync(path.join(SITE_DIR, 'pq-monitor/index.html'), 'utf8');
+test('pq-monitor enforces connect-src none and zero runtime fetch() and includes all 5 domains', () => {
+  const html = fs.readFileSync(path.join(SITE_DIR, 'pq-monitor/index.html'), 'utf8').replaceAll('&amp;', '&');
   assert.match(html, /connect-src 'none'/);
   const monitorJs = fs.readFileSync(path.join(SITE_DIR, 'pq-monitor/monitor.js'), 'utf8');
   assert.doesNotMatch(monitorJs, /\bfetch\s*\(/);
+
+  const accHtml = fs.readFileSync(path.join(SITE_DIR, 'pq-monitor/accessible.html'), 'utf8').replaceAll('&amp;', '&');
+  const md = fs.readFileSync(path.join(SITE_DIR, 'pq-monitor/index.html.md'), 'utf8');
+  const dataJs = fs.readFileSync(path.join(SITE_DIR, 'pq-monitor/status-data.js'), 'utf8');
+  for (const domainTitle of ['Git, SSH & YubiKey', 'TLS / HTTPS', 'DNS', 'Email', 'Messaging & VPNs']) {
+    assert.ok(html.includes(domainTitle), `index.html missing ${domainTitle}`);
+    assert.ok(accHtml.includes(domainTitle), `accessible.html missing ${domainTitle}`);
+    assert.ok(md.includes(domainTitle), `index.html.md missing ${domainTitle}`);
+    assert.ok(dataJs.includes(domainTitle), `status-data.js missing ${domainTitle}`);
+  }
 });
 
 test('telescope calculator accessible overview and Markdown include formulas, controls, and safe links', () => {

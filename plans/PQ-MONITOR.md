@@ -93,7 +93,7 @@ Structured per `src/tools/README.md`:
 
 ## 4. Phased Delivery Plan
 
-### Phase 1: Collector Foundation + Domain 1 (Git, SSH & YubiKey)
+### Phase 1: Collector Foundation + Domain 1 (Git, SSH & YubiKey) (Complete)
 
 - **Tasks:**
   - Build `scripts/verify-pq-monitor.js` with polite concurrency/pacing, conditional HTTP (`HEAD`/validator caching), semantic diff comparator, and `.github/workflows/verify-pq-monitor.yml` (weekly cron + maintainer `workflow_dispatch`, rolling PR `chore/pq-monitor-update` to `dev`).
@@ -102,14 +102,14 @@ Structured per `src/tools/README.md`:
   - Update `eleventy.config.js`, `src/_data/tools.json`, and `tests/site-build.test.js`; retire `.worktrees/pq-git-tracker` once merged to `dev`.
 - **Exit criteria:** `npm run build && npm test` passes with zero leaks and `connect-src 'none'`; mocked unit tests cover SSH `KEXINIT`, pacing, and diff-only PR gating; `/pq-monitor/` renders Domain 1 in visual, accessible, and Markdown forms.
 
-### Phase 2: Domain 2 (TLS / HTTPS Endpoints)
+### Phase 2: Domain 2 (TLS / HTTPS Endpoints) (Complete)
 
 - **Tasks:**
   - Add TLS 1.3 handshake probe module inspecting `X25519MLKEM768` / `MLKEM` key shares, negotiated cipher/group, and certificate chain algorithm readiness across curated web and cloud targets.
   - Add `src/_data/pq-monitor/tls.json` and the TLS tab/section in `/pq-monitor/`.
 - **Exit criteria:** Mocked TLS probe unit tests pass; Domain 2 renders in visual, accessible, and Markdown outputs under `connect-src 'none'`.
 
-### Phase 3: Domain 3 (DNS)
+### Phase 3: Domain 3 (DNS) (Complete)
 
 - **Tasks:**
   - Add DoT (port `853`) and DoH (port `443`) PQ TLS transport probes for major resolvers (e.g., Cloudflare, Google, Quad9).
@@ -117,7 +117,7 @@ Structured per `src/tools/README.md`:
   - Add `src/_data/pq-monitor/dns.json` and the DNS tab/section in `/pq-monitor/`.
 - **Exit criteria:** Mocked DoT/DoH probe unit tests pass; Domain 3 renders with explicit `live-probe` vs. `spec-and-release` labels.
 
-### Phase 4: Domain 4 (Email)
+### Phase 4: Domain 4 (Email) (Complete)
 
 - **Tasks:**
   - Add DNS checks for `MX`, `MTA-STS`, `TLSA`/DANE, `DKIM`, and `DMARC`, plus PQ TLS probes on submission/IMAPS ports (`465`, `587`, `993`).
@@ -126,7 +126,7 @@ Structured per `src/tools/README.md`:
   - Add `src/_data/pq-monitor/email.json` and the Email tab/section in `/pq-monitor/`.
 - **Exit criteria:** Mocked DNS/submission/IMAPS probe unit tests pass; Domain 4 renders cleanly without attempting port-25 egress in GitHub Actions.
 
-### Phase 5: Domain 5 (Messaging & VPNs) + Landing Integration
+### Phase 5: Domain 5 (Messaging & VPNs) + Landing Integration (Complete)
 
 - **Tasks:**
   - Add `spec-and-release` tracking for Signal (`PQXDH`/`SPQR`), Apple iMessage (`PQ3`), and WireGuard/Tailscale/Mullvad PQ tunnels via conditional HTTP checks against official docs/releases/advisories.

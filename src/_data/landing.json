@@ -62,6 +62,14 @@
       "cta": "Launch Calculator →",
       "icon": "#ic-telescope",
       "color": "ic-apricot"
+    },
+    {
+      "title": "Post-Quantum Cryptography Monitor",
+      "description": "Visitor-isolated readiness tracker for PQ key exchange and signing across Git/SSH, TLS, DNS, Email, and Messaging/VPNs.",
+      "href": "./pq-monitor/",
+      "cta": "Open Monitor →",
+      "icon": "#ic-key",
+      "color": "ic-sage"
     }
   ]
 }
