@@ -5,18 +5,9 @@
   "accessibleDescription": "Low-vision and screen-reader friendly plain HTML version of Anthony Clark's landing page at jarvisclark.com.",
   "about": {
     "name": "Anthony Clark",
-    "bio": "Hello, I'm Anthony. I'm a Sysadmin and DevOps engineer who codes, and I'm based in Hampshire in the UK. I'm currently exploring LLMs and building all those ideas I've had over the years. I'm looking for work, let's connect!"
+    "bio": "Hello, I'm Anthony. I'm a Sysadmin and DevOps engineer who codes, and I'm based in Hampshire in the UK. I'm currently exploring LLMs and building all the ideas I've had over the years. I'm looking for work, let's connect!"
   },
   "contacts": [
-    {
-      "label": "GitHub",
-      "sub": "· @anthonyclarka2",
-      "href": "https://github.com/anthonyclarka2",
-      "external": true,
-      "icon": "#ic-comms",
-      "color": "ic-blue",
-      "plainLabel": "GitHub: github.com/anthonyclarka2 (@anthonyclarka2)"
-    },
     {
       "label": "anthonyclarka2@gmail.com",
       "sub": "",
@@ -27,12 +18,21 @@
       "plainLabel": "Email: anthonyclarka2@gmail.com"
     },
     {
+      "label": "GitHub",
+      "sub": "· @anthonyclarka2",
+      "href": "https://github.com/anthonyclarka2",
+      "external": true,
+      "icon": "#ic-comms",
+      "color": "ic-sage",
+      "plainLabel": "GitHub: github.com/anthonyclarka2 (@anthonyclarka2)"
+    },
+    {
       "label": "Bluesky",
       "sub": "· @zip.mu.social",
       "href": "https://bsky.app/profile/zip.mu.social",
       "external": true,
       "icon": "#ic-comms",
-      "color": "ic-sage",
+      "color": "ic-blue",
       "plainLabel": "Bluesky: @zip.mu.social"
     },
     {

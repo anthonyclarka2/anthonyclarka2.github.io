@@ -140,7 +140,7 @@ test('both pages share exact required content and exclude unbuilt or removed ite
 
   const requiredStrings = [
     'Anthony Clark',
-    "Hello, I'm Anthony. I'm a Sysadmin and DevOps engineer who codes, and I'm based in Hampshire in the UK. I'm currently exploring LLMs and building all those ideas I've had over the years. I'm looking for work, let's connect!",
+    "Hello, I'm Anthony. I'm a Sysadmin and DevOps engineer who codes, and I'm based in Hampshire in the UK. I'm currently exploring LLMs and building all the ideas I've had over the years. I'm looking for work, let's connect!",
     'https://github.com/anthonyclarka2',
     'mailto:anthonyclarka2@gmail.com',
     'https://bsky.app/profile/zip.mu.social',
