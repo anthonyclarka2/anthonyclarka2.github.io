@@ -15,3 +15,14 @@ permalink: /pq-monitor/index.html.md
 | {{ host.name }} (`{{ host.sshHost }}`) | {% if host.commitVerify.compliant %}Compliant{% else %}Not compliant{% endif %} | {% if host.sshAuth.compliant %}Compliant{% else %}Not compliant{% endif %} | {% if host.kex and host.kex.supported %}{{ host.kex.label }}{% else %}Classical{% endif %} |
 {%- endfor %}
 {%- endif %}
+
+{%- if pqMonitor.domains.tls %}
+
+### {{ pqMonitor.domains.tls.title }}
+
+| Endpoint | TLS | Negotiated Group | PQ KEX | Cert Issuer |
+| --- | --- | --- | --- | --- |
+{%- for t in pqMonitor.domains.tls.targets %}
+| {{ t.name }} (`{{ t.host }}`) | {{ t.tlsVersion }} | `{{ t.selectedGroup }}` | {% if t.pqKexSupported %}Protected{% else %}Classical{% endif %} | {{ t.certIssuer }} |
+{%- endfor %}
+{%- endif %}
