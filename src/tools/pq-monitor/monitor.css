@@ -1,6 +1,7 @@
 /*
  * Stylesheet for /pq-monitor/ layered over ../assets/site.css.
- * Uses light-dark() tokens and supports :root[data-a11y-mode="accessible"].
+ * Matches the Hybrid C — Wayfinder Windowed Bento visual language,
+ * auto light-dark() tokens, Forced Colors Mode, and data-a11y-mode="accessible".
  */
 
 :root {
@@ -15,7 +16,7 @@
   --pq-bad: light-dark(#b91c1c, #f87171);
   --pq-bad-bg: light-dark(#fdecec, rgba(185, 28, 28, 0.28));
   --pq-gold: light-dark(#b57f00, #ffcf5c);
-  --pq-radius: 10px;
+  --pq-radius: 6px;
 }
 
 :root[data-a11y-mode="accessible"] {
@@ -28,8 +29,21 @@
   --pq-bad-bg: light-dark(#fee2e2, #7f1d1d);
 }
 
+.page-shell.calc-shell {
+  max-width: 1120px;
+}
+
+.win + .win,
+.domain-panel .win + .win {
+  margin-top: 18px;
+}
+
 .monitor-header {
   margin-bottom: 18px;
+}
+
+.monitor-header .rb-rule {
+  margin: 10px 0 12px;
 }
 
 .monitor-head-grid {
@@ -41,7 +55,7 @@
 }
 
 .monitor-title {
-  margin: 0 0 8px;
+  margin: 0;
   font-size: clamp(1.35rem, 2.5vw, 1.85rem);
   line-height: 1.2;
 }
@@ -70,33 +84,88 @@
   color: var(--muted);
 }
 
-/* Domain Tabs */
+.win-lead {
+  margin: 0;
+  color: var(--muted);
+}
+
+/* Domain Switcher Bento Window */
+.monitor-domains {
+  margin-bottom: 18px;
+}
+
 .domain-tabs {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 16px;
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  gap: 10px;
+  padding: 2px 2px 6px;
 }
 
 .domain-tab {
-  min-height: 44px;
-  padding: 8px 16px;
-  border-radius: 8px;
-  border: 1.5px solid var(--pq-line-strong);
-  background: var(--pq-surface);
+  position: relative;
+  flex: 1 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  min-height: 48px;
+  padding: 8px 14px;
+  border: 1.5px solid var(--edge);
+  border-radius: var(--pq-radius);
+  background: var(--tint);
   color: var(--ink);
+  box-shadow: 2px 2px 0 var(--shadow);
   font-family: inherit;
   font-size: 0.92rem;
   font-weight: 700;
   cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.14s ease, border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.domain-tab-git { --domain-accent: var(--ic-sage); }
+.domain-tab-tls { --domain-accent: var(--ic-apricot); }
+.domain-tab-dns { --domain-accent: var(--ic-blue); }
+.domain-tab-email { --domain-accent: var(--ic-coral); }
+.domain-tab-messaging { --domain-accent: var(--ic-plum); }
+
+.domain-tab:hover,
+.domain-tab:focus-visible {
+  transform: translateY(-1px);
+  background: var(--paper);
+  border-color: var(--domain-accent, var(--tab-apricot-bg));
 }
 
 .domain-tab[aria-selected="true"] {
-  background: var(--pq-accent);
-  color: var(--pq-accent-ink);
-  border-color: var(--pq-accent);
+  background: var(--paper);
+  border-color: var(--edge);
+}
+
+.domain-tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  border-block-end: 3px solid var(--domain-accent, var(--link));
+}
+
+.domain-tab-arrow {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: 0.85rem;
+  color: var(--muted);
+  transition: transform 0.14s ease;
+}
+
+.domain-tab[aria-selected="true"] .domain-tab-arrow {
+  color: var(--domain-accent, var(--link));
+  transform: rotate(90deg);
+}
+
+@media (forced-colors: active) {
+  .domain-tab[aria-selected="true"]::after {
+    border-block-end-color: Highlight;
+  }
 }
 
 .domain-panel.is-hidden {
@@ -111,7 +180,7 @@
   gap: 8px;
   min-height: 44px;
   padding: 8px 14px;
-  border-radius: 8px;
+  border-radius: var(--pq-radius);
   border: 1.5px solid var(--pq-line-strong);
   background: var(--pq-surface);
   color: var(--ink);
@@ -164,7 +233,7 @@
   display: inline-flex;
   align-items: center;
   padding: 2px 8px;
-  border-radius: 6px;
+  border-radius: var(--pq-radius);
   font-size: 0.76rem;
   font-weight: 700;
   font-family: var(--mono);
@@ -177,7 +246,7 @@
 .live-banner {
   margin-bottom: 16px;
   padding: 10px 14px;
-  border-radius: 8px;
+  border-radius: var(--pq-radius);
   background: var(--pq-surface-tint);
   border: 1.5px solid var(--pq-accent);
   font-size: 0.92rem;
@@ -196,17 +265,16 @@
   border: 0;
 }
 
-/* Host Selector Toolbar */
+/* Host Selector Toolbar (embedded inside 02 Bento card) */
 .host-bar {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-  margin-bottom: 16px;
-  padding: 14px 16px;
-  background: var(--pq-surface);
-  border: 1.5px solid var(--line);
+  padding: 12px 14px;
+  background: var(--pq-surface-2);
+  border: 1px solid var(--line);
   border-radius: var(--pq-radius);
 }
 
@@ -228,7 +296,7 @@
   padding: 6px 12px;
   border-radius: 999px;
   border: 1.5px solid var(--line);
-  background: var(--pq-surface-2);
+  background: var(--pq-surface);
   color: var(--ink);
   font-family: inherit;
   font-size: 0.88rem;
@@ -251,7 +319,7 @@
 .host-select {
   min-height: 44px;
   padding: 6px 12px;
-  border-radius: 8px;
+  border-radius: var(--pq-radius);
   border: 1.5px solid var(--pq-line-strong);
   background: var(--pq-surface);
   color: var(--ink);
@@ -262,11 +330,10 @@
 
 /* Stage Switching (Visual SVG vs Accessible Flow) */
 .stage-card {
-  background: var(--pq-surface);
-  border: 1.5px solid var(--line);
+  background: var(--pq-surface-2);
+  border: 1px solid var(--line);
   border-radius: var(--pq-radius);
-  padding: 14px;
-  margin-bottom: 18px;
+  padding: 12px;
 }
 
 .diagram-scroll {
@@ -324,7 +391,7 @@
 /* Accessible Linear Flow */
 .a11y-flow-list {
   list-style: none;
-  margin: 0 0 18px;
+  margin: 0;
   padding: 0;
   display: grid;
   gap: 14px;
@@ -375,7 +442,6 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
-  margin-bottom: 18px;
 }
 
 @media (max-width: 720px) {
@@ -383,29 +449,20 @@
 }
 
 .chain-card {
-  background: var(--pq-surface);
-  border: 1.5px solid var(--line);
+  background: var(--pq-surface-2);
+  border: 1px solid var(--line);
   border-radius: var(--pq-radius);
-  padding: 14px 16px;
+  padding: 12px 14px;
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 10px;
 }
 
-.chain-label { font-weight: 700; font-size: 0.95rem; }
+.chain-label { font-weight: 700; font-size: 0.94rem; }
 .chain-sub { color: var(--muted); font-size: 0.84rem; }
 
-/* Detail Inspector & Section Cards */
-.inspector,
-.section-card {
-  background: var(--pq-surface);
-  border: 1.5px solid var(--line);
-  border-radius: var(--pq-radius);
-  padding: 20px;
-  margin-bottom: 18px;
-}
-
+/* Detail Inspector (inside 03 Bento card) */
 .inspector-head {
   display: flex;
   flex-wrap: wrap;
@@ -416,9 +473,9 @@
 }
 
 .inspector h2,
-.section-card h2 {
-  margin: 0 0 8px;
-  font-size: 1.2rem;
+.inspector h3 {
+  margin: 0 0 6px;
+  font-size: 1.15rem;
 }
 
 .inspector-sub { margin: 0; color: var(--muted); font-size: 0.9rem; }
@@ -475,7 +532,7 @@ details.local-audit summary {
 .code-box {
   background: var(--pq-surface-2);
   border: 1.5px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--pq-radius);
   padding: 12px 14px;
   font-family: var(--mono);
   font-size: 0.86rem;
@@ -486,7 +543,7 @@ textarea.audit-input {
   width: 100%;
   min-height: 110px;
   padding: 12px;
-  border-radius: 8px;
+  border-radius: var(--pq-radius);
   border: 1.5px solid var(--pq-line-strong);
   background: var(--pq-surface-2);
   color: var(--ink);

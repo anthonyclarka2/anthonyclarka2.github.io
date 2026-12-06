@@ -211,6 +211,10 @@
       }
     });
     const dom = data.domains[domainId];
+    const activeTab = tabs.find((tab) => tab.getAttribute('data-domain') === domainId);
+    if (activeTab && typeof activeTab.scrollIntoView === 'function') {
+      activeTab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
     if (dom) {
       announce(`Showing ${dom.title}.`);
     }
@@ -324,27 +328,34 @@
 </tr>`).join('');
 
     mount.innerHTML = `
-      <div class="chain-strip">
-        <div class="chain-card"><div><div class="chain-label">Endpoints with PQ KEX</div><div class="chain-sub">X25519MLKEM768 / ML-KEM</div></div><span class="status-pill is-compliant">${pqCount} / ${targets.length}</span></div>
-        <div class="chain-card"><div><div class="chain-label">PQ Leaf Certificates</div><div class="chain-sub">ML-DSA / SLH-DSA WebPKI</div></div>${statusPill(false, 'Supported', 'Classical CA')}</div>
-        <div class="chain-card"><div><div class="chain-label">Probe Method</div><div class="chain-sub">Weekly RFC 8446 ClientHello</div></div><span class="method-badge">live-probe</span></div>
-      </div>
-      <section class="section-card" aria-labelledby="tls-table-heading">
-        <h2 id="tls-table-heading">${escapeHtml(tls.title)} Endpoints</h2>
-        <p>${escapeHtml(tls.description)}</p>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Target</th>
-                <th scope="col">Host</th>
-                <th scope="col">Negotiated Group</th>
-                <th scope="col">PQ Transport</th>
-                <th scope="col">Certificate</th>
-              </tr>
-            </thead>
-            <tbody>${rows}</tbody>
-          </table>
+      <section class="win" aria-labelledby="tls-summary-heading">
+        <h2 id="tls-summary-heading" class="win-tab tab-blue">02 · Check Types &amp; Summary</h2>
+        <div class="win-card">
+          <div class="chain-strip">
+            <div class="chain-card"><div><div class="chain-label">Endpoints with PQ KEX</div><div class="chain-sub">X25519MLKEM768 / ML-KEM</div></div><span class="status-pill is-compliant">${pqCount} / ${targets.length}</span></div>
+            <div class="chain-card"><div><div class="chain-label">PQ Leaf Certificates</div><div class="chain-sub">ML-DSA / SLH-DSA WebPKI</div></div>${statusPill(false, 'Supported', 'Classical CA')}</div>
+            <div class="chain-card"><div><div class="chain-label">Probe Method</div><div class="chain-sub">Weekly RFC 8446 ClientHello</div></div><span class="method-badge">live-probe</span></div>
+          </div>
+        </div>
+      </section>
+      <section class="win" aria-labelledby="tls-table-heading">
+        <h2 id="tls-table-heading" class="win-tab tab-apricot">03 · Check Results — ${escapeHtml(tls.title)} Endpoints</h2>
+        <div class="win-card">
+          <p class="win-lead">${escapeHtml(tls.description)}</p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Target</th>
+                  <th scope="col">Host</th>
+                  <th scope="col">Negotiated Group</th>
+                  <th scope="col">PQ Transport</th>
+                  <th scope="col">Certificate</th>
+                </tr>
+              </thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>
         </div>
       </section>
     `;
@@ -370,40 +381,49 @@
 </tr>`).join('');
 
     mount.innerHTML = `
-      <div class="chain-strip">
-        <div class="chain-card"><div><div class="chain-label">Resolvers with PQ Transport</div><div class="chain-sub">DoT (853) / DoH (443)</div></div><span class="status-pill is-compliant">${pqCount} / ${resolvers.length}</span></div>
-        <div class="chain-card"><div><div class="chain-label">DNSSEC PQ Signing</div><div class="chain-sub">IETF / IANA / Root Zone</div></div>${statusPill(false, 'Deployed', 'Classical')}</div>
-        <div class="chain-card"><div><div class="chain-label">Verification Mix</div><div class="chain-sub">Transport live · DNSSEC spec</div></div><span class="method-badge">mixed</span></div>
-      </div>
-      <section class="section-card" aria-labelledby="dns-resolver-heading">
-        <h2 id="dns-resolver-heading">Public Resolvers (DoT &amp; DoH Transport)</h2>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Resolver</th>
-                <th scope="col">DoT (port 853)</th>
-                <th scope="col">DoH (port 443)</th>
-                <th scope="col">Docs</th>
-              </tr>
-            </thead>
-            <tbody>${resolverRows}</tbody>
-          </table>
+      <section class="win" aria-labelledby="dns-summary-heading">
+        <h2 id="dns-summary-heading" class="win-tab tab-blue">02 · Check Types &amp; Summary</h2>
+        <div class="win-card">
+          <div class="chain-strip">
+            <div class="chain-card"><div><div class="chain-label">Resolvers with PQ Transport</div><div class="chain-sub">DoT (853) / DoH (443)</div></div><span class="status-pill is-compliant">${pqCount} / ${resolvers.length}</span></div>
+            <div class="chain-card"><div><div class="chain-label">DNSSEC PQ Signing</div><div class="chain-sub">IETF / IANA / Root Zone</div></div>${statusPill(false, 'Deployed', 'Classical')}</div>
+            <div class="chain-card"><div><div class="chain-label">Verification Mix</div><div class="chain-sub">Transport live · DNSSEC spec</div></div><span class="method-badge">mixed</span></div>
+          </div>
         </div>
       </section>
-      <section class="section-card" aria-labelledby="dnssec-heading">
-        <h2 id="dnssec-heading">DNSSEC Post-Quantum Standardization</h2>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Component</th>
-                <th scope="col">Status</th>
-                <th scope="col">Details</th>
-              </tr>
-            </thead>
-            <tbody>${dnssecRows}</tbody>
-          </table>
+      <section class="win" aria-labelledby="dns-resolver-heading">
+        <h2 id="dns-resolver-heading" class="win-tab tab-apricot">03 · Check Results — DoT &amp; DoH Resolvers</h2>
+        <div class="win-card">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Resolver</th>
+                  <th scope="col">DoT (port 853)</th>
+                  <th scope="col">DoH (port 443)</th>
+                  <th scope="col">Docs</th>
+                </tr>
+              </thead>
+              <tbody>${resolverRows}</tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+      <section class="win" aria-labelledby="dnssec-heading">
+        <h2 id="dnssec-heading" class="win-tab tab-sage">04 · Check Results — DNSSEC Standardization</h2>
+        <div class="win-card">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Component</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Details</th>
+                </tr>
+              </thead>
+              <tbody>${dnssecRows}</tbody>
+            </table>
+          </div>
         </div>
       </section>
     `;
@@ -438,58 +458,69 @@
 </tr>`).join('');
 
     mount.innerHTML = `
-      <div class="chain-strip">
-        <div class="chain-card"><div><div class="chain-label">Mail Endpoints with PQ KEX</div><div class="chain-sub">SMTPS / STARTTLS / IMAPS</div></div><span class="status-pill is-compliant">${pqCount} / ${endpoints.length}</span></div>
-        <div class="chain-card"><div><div class="chain-label">E2E Email PQC</div><div class="chain-sub">OpenPGP RFC 9980 &amp; S/MIME</div></div>${statusPill(false, 'Supported', 'Classical')}</div>
-        <div class="chain-card"><div><div class="chain-label">Port 25 Policy</div><div class="chain-sub">Blocked on GitHub runners</div></div><span class="method-badge">465/587/993 only</span></div>
-      </div>
-      <section class="section-card" aria-labelledby="email-ep-heading">
-        <h2 id="email-ep-heading">Submission &amp; IMAPS PQ TLS (Ports 465 / 587 / 993)</h2>
-        <p>${escapeHtml(email.description)}</p>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Endpoint</th>
-                <th scope="col">Host &amp; Port</th>
-                <th scope="col">Negotiated Group</th>
-                <th scope="col">PQ Transport</th>
-              </tr>
-            </thead>
-            <tbody>${epRows}</tbody>
-          </table>
+      <section class="win" aria-labelledby="email-summary-heading">
+        <h2 id="email-summary-heading" class="win-tab tab-blue">02 · Check Types &amp; Summary</h2>
+        <div class="win-card">
+          <div class="chain-strip">
+            <div class="chain-card"><div><div class="chain-label">Mail Endpoints with PQ KEX</div><div class="chain-sub">SMTPS / STARTTLS / IMAPS</div></div><span class="status-pill is-compliant">${pqCount} / ${endpoints.length}</span></div>
+            <div class="chain-card"><div><div class="chain-label">E2E Email PQC</div><div class="chain-sub">OpenPGP RFC 9980 &amp; S/MIME</div></div>${statusPill(false, 'Supported', 'Classical')}</div>
+            <div class="chain-card"><div><div class="chain-label">Port 25 Policy</div><div class="chain-sub">Blocked on GitHub runners</div></div><span class="method-badge">465/587/993 only</span></div>
+          </div>
         </div>
       </section>
-      <section class="section-card" aria-labelledby="email-dns-heading">
-        <h2 id="email-dns-heading">Mail Domain Transport Policies (DoH)</h2>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Provider</th>
-                <th scope="col">Primary MX</th>
-                <th scope="col">MTA-STS</th>
-                <th scope="col">DANE / TLSA</th>
-                <th scope="col">DMARC</th>
-              </tr>
-            </thead>
-            <tbody>${domainRows}</tbody>
-          </table>
+      <section class="win" aria-labelledby="email-ep-heading">
+        <h2 id="email-ep-heading" class="win-tab tab-apricot">03 · Check Results — Submission &amp; IMAPS PQ TLS</h2>
+        <div class="win-card">
+          <p class="win-lead">${escapeHtml(email.description)}</p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Endpoint</th>
+                  <th scope="col">Host &amp; Port</th>
+                  <th scope="col">Negotiated Group</th>
+                  <th scope="col">PQ Transport</th>
+                </tr>
+              </thead>
+              <tbody>${epRows}</tbody>
+            </table>
+          </div>
         </div>
       </section>
-      <section class="section-card" aria-labelledby="email-std-heading">
-        <h2 id="email-std-heading">OpenPGP &amp; S/MIME PQC Standards</h2>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Standard</th>
-                <th scope="col">Status</th>
-                <th scope="col">Details</th>
-              </tr>
-            </thead>
-            <tbody>${stdRows}</tbody>
-          </table>
+      <section class="win" aria-labelledby="email-dns-heading">
+        <h2 id="email-dns-heading" class="win-tab tab-sage">04 · Check Results — Mail Domain Policies (DoH)</h2>
+        <div class="win-card">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Provider</th>
+                  <th scope="col">Primary MX</th>
+                  <th scope="col">MTA-STS</th>
+                  <th scope="col">DANE / TLSA</th>
+                  <th scope="col">DMARC</th>
+                </tr>
+              </thead>
+              <tbody>${domainRows}</tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+      <section class="win" aria-labelledby="email-std-heading">
+        <h2 id="email-std-heading" class="win-tab tab-citrus">05 · Check Results — OpenPGP &amp; S/MIME Standards</h2>
+        <div class="win-card">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Standard</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Details</th>
+                </tr>
+              </thead>
+              <tbody>${stdRows}</tbody>
+            </table>
+          </div>
         </div>
       </section>
     `;
@@ -510,27 +541,34 @@
 </tr>`).join('');
 
     mount.innerHTML = `
-      <div class="chain-strip">
-        <div class="chain-card"><div><div class="chain-label">Tracked Systems with PQC</div><div class="chain-sub">Messaging &amp; VPN Tunnels</div></div><span class="status-pill is-compliant">${pqCount} / ${entries.length}</span></div>
-        <div class="chain-card"><div><div class="chain-label">Verification Method</div><div class="chain-sub">Official specs &amp; release notes</div></div><span class="method-badge">spec-and-release</span></div>
-        <div class="chain-card"><div><div class="chain-label">Visitor Network Calls</div><div class="chain-sub">Static build snapshot</div></div><span class="status-pill is-compliant">0 calls</span></div>
-      </div>
-      <section class="section-card" aria-labelledby="messaging-heading">
-        <h2 id="messaging-heading">${escapeHtml(msg.title)}</h2>
-        <p>${escapeHtml(msg.description)}</p>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">System</th>
-                <th scope="col">Category</th>
-                <th scope="col">Protocol</th>
-                <th scope="col">PQC Status</th>
-                <th scope="col">Details</th>
-              </tr>
-            </thead>
-            <tbody>${rows}</tbody>
-          </table>
+      <section class="win" aria-labelledby="messaging-summary-heading">
+        <h2 id="messaging-summary-heading" class="win-tab tab-blue">02 · Check Types &amp; Summary</h2>
+        <div class="win-card">
+          <div class="chain-strip">
+            <div class="chain-card"><div><div class="chain-label">Tracked Systems with PQC</div><div class="chain-sub">Messaging &amp; VPN Tunnels</div></div><span class="status-pill is-compliant">${pqCount} / ${entries.length}</span></div>
+            <div class="chain-card"><div><div class="chain-label">Verification Method</div><div class="chain-sub">Official specs &amp; release notes</div></div><span class="method-badge">spec-and-release</span></div>
+            <div class="chain-card"><div><div class="chain-label">Visitor Network Calls</div><div class="chain-sub">Static build snapshot</div></div><span class="status-pill is-compliant">0 calls</span></div>
+          </div>
+        </div>
+      </section>
+      <section class="win" aria-labelledby="messaging-heading">
+        <h2 id="messaging-heading" class="win-tab tab-apricot">03 · Check Results — ${escapeHtml(msg.title)} Systems</h2>
+        <div class="win-card">
+          <p class="win-lead">${escapeHtml(msg.description)}</p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">System</th>
+                  <th scope="col">Category</th>
+                  <th scope="col">Protocol</th>
+                  <th scope="col">PQC Status</th>
+                  <th scope="col">Details</th>
+                </tr>
+              </thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>
         </div>
       </section>
     `;

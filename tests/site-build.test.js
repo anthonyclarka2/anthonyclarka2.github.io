@@ -141,6 +141,12 @@ test('pq-monitor enforces connect-src none and zero runtime fetch() and includes
     assert.ok(md.includes(domainTitle), `index.html.md missing ${domainTitle}`);
     assert.ok(dataJs.includes(domainTitle), `status-data.js missing ${domainTitle}`);
   }
+  for (const winTab of ['01 · Monitor Domains', '02 · Remote Host & Architecture', '04 · Check Results']) {
+    assert.ok(html.includes(winTab), `index.html missing bento tab "${winTab}"`);
+  }
+  for (const iconId of ['#ic-key', '#ic-lock', '#ic-nodes', '#ic-comms', '#ic-shield']) {
+    assert.ok(html.includes(iconId), `index.html missing icon ${iconId}`);
+  }
 });
 
 test('telescope calculator accessible overview and Markdown include formulas, controls, and safe links', () => {
