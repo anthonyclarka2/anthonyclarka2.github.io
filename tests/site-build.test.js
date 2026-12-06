@@ -206,3 +206,18 @@ test('src/_lib/markdown.js renders deterministic Markdown and llms index outputs
   const full = renderLlmsFullTxt(site, [md, toolMd]);
   assert.ok(full.includes('\n---\n'));
 });
+
+test('pages.yml separates build-pages from deploy and scopes artifact name per run_attempt', () => {
+  const workflow = fs.readFileSync(path.join(REPO_ROOT, '.github/workflows/pages.yml'), 'utf8');
+
+  assert.match(workflow, /^\s*workflow_dispatch:/m);
+  assert.match(workflow, /^\s*build-pages:/m);
+  assert.match(workflow, /^\s*deploy:\s*\n[\s\S]*?needs:\s*build-pages/m);
+  assert.match(workflow, /github-pages-\$\{\{\s*github\.run_attempt\s*\}\}/);
+  assert.match(workflow, /uses:\s*actions\/upload-pages-artifact@v5[\s\S]*?path:\s*_site/);
+  assert.match(workflow, /include-hidden-files:\s*true/);
+  assert.match(
+    workflow,
+    /uses:\s*actions\/deploy-pages@v5[\s\S]*?artifact_name:\s*\$\{\{\s*needs\.build-pages\.outputs\.artifact_name\s*\}\}/
+  );
+});
