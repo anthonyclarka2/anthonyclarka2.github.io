@@ -4,8 +4,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 
-const THEME_JS_PATH = path.resolve(__dirname, '../docs/assets/theme.js');
-const SITE_JS_PATH = path.resolve(__dirname, '../docs/assets/site.js');
+const { SITE_DIR } = require('./helpers/site-dir');
+
+const THEME_JS_PATH = path.resolve(SITE_DIR, 'assets/theme.js');
+const SITE_JS_PATH = path.resolve(SITE_DIR, 'assets/site.js');
 
 test('resolveInitialPreferences honors query params, saved settings, and prefers-contrast', () => {
   const { resolveInitialPreferences } = require(THEME_JS_PATH);
@@ -72,9 +74,9 @@ test('nextThemeMode cycles auto -> light -> dark -> auto and formatRepoStatus fo
 
 const fs = require('node:fs');
 
-const INDEX_HTML_PATH = path.resolve(__dirname, '../docs/index.html');
-const ACCESSIBLE_HTML_PATH = path.resolve(__dirname, '../docs/accessible.html');
-const SITE_CSS_PATH = path.resolve(__dirname, '../docs/assets/site.css');
+const INDEX_HTML_PATH = path.resolve(SITE_DIR, 'index.html');
+const ACCESSIBLE_HTML_PATH = path.resolve(SITE_DIR, 'accessible.html');
+const SITE_CSS_PATH = path.resolve(SITE_DIR, 'assets/site.css');
 
 test('docs/index.html and docs/accessible.html enforce strict CSP with zero inline styles or scripts', () => {
   const indexHtml = fs.readFileSync(INDEX_HTML_PATH, 'utf8');

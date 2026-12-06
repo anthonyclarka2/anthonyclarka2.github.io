@@ -1,0 +1,52 @@
+---
+layout: layouts/base-accessible.njk
+permalink: /accessible.html
+footerText: "jarvisclark.com · Hampshire, UK · Plain accessible HTML (zero JavaScript)"
+footerLinkHref: ./index.html
+footerLinkLabel: Visual version
+plainNav:
+  - href: ./index.html
+    label: Return to visual version (index.html)
+  - href: "#tools"
+    label: Tools
+  - href: "#open-source"
+    label: Open Source
+  - href: "#contact"
+    label: Contact
+eleventyComputed:
+  pageTitle: "{{ landing.accessibleTitle }}"
+  pageDescription: "{{ landing.accessibleDescription }}"
+---
+      <h1>{{ landing.about.name }}</h1>
+      <p>
+        {{ landing.about.bio | safe }}
+      </p>
+
+      <h2 id="tools">Interactive Tools</h2>
+      <ul>
+        {%- for tool in landing.tools %}
+        <li>
+          <a href="{{ tool.href }}">{{ tool.title }}</a>
+          — {{ tool.description }}
+        </li>
+        {%- endfor %}
+      </ul>
+
+      <h2 id="open-source">Public Open Source Projects</h2>
+      <ul>
+        {%- for project in landing.projects %}
+        <li>
+          <a href="{{ project.href }}" rel="noopener noreferrer">{{ project.name }} ({{ project.language }})</a>
+          — {{ project.description }}
+        </li>
+        {%- endfor %}
+      </ul>
+
+      <h2 id="contact">Contact</h2>
+      <ul>
+        {%- for contact in landing.contacts %}
+        <li>
+          <a href="{{ contact.href }}"{% if contact.external %} rel="noopener noreferrer"{% endif %}>{{ contact.plainLabel }}</a>
+        </li>
+        {%- endfor %}
+      </ul>

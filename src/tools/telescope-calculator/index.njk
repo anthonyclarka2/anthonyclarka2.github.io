@@ -1,35 +1,14 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <!--
-    Strict Content-Security-Policy (no inline script or style execution):
-    All scripts and styles live in external local files under ../assets/ and ./.
-  -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'none'; font-src 'none'; connect-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'">
-  <title>Interplanetary Telescope Resolution Calculator — jarvisclark.com</title>
-  <meta name="description" content="Calculate diffraction-limited angular and linear resolution for single telescopes and interferometers across interplanetary distances.">
-  <script src="../assets/theme.js"></script>
-  <link rel="stylesheet" href="../assets/site.css">
-  <link rel="stylesheet" href="calc.css">
-</head>
-<body>
-  <a class="skip-link" href="#results">Skip to results</a>
-
-  <div class="page-shell calc-shell">
-    <header class="topbar">
-      <a class="brand-mark brand-link" href="../">
-        <span class="prism-pill" aria-hidden="true"></span>
-        <span>← jarvisclark.com</span>
-      </a>
-      <nav class="topbar-nav" aria-label="Display and accessibility controls">
-        <button type="button" id="theme-toggle" class="ctrl-btn">Theme: Auto</button>
-        <button type="button" id="a11y-toggle" class="ctrl-btn" aria-pressed="false">Low-Vision Mode</button>
-        <a class="ctrl-link" href="../accessible.html">Plain Home</a>
-      </nav>
-    </header>
-
+---
+layout: layouts/tool.njk
+permalink: /telescope-calculator/index.html
+toolCss: calc.css
+toolJs: calc.js
+skipTarget: results
+skipLabel: Skip to results
+eleventyComputed:
+  pageTitle: "{{ tools.telescopeCalculator.pageTitle }}"
+  pageDescription: "{{ tools.telescopeCalculator.description }}"
+---
     <section class="win calc-header" aria-labelledby="calc-heading">
       <h2 id="calc-heading" class="win-tab tab-apricot">00 · Optics Calculator</h2>
       <div class="win-card">
@@ -46,10 +25,9 @@
         <div>
           <div class="rb-rule" aria-hidden="true"></div>
           <div class="refs">
-            <a href="https://en.wikipedia.org/wiki/Diffraction-limited_system" target="_blank" rel="noopener noreferrer">Diffraction-limited system (Wikipedia)</a>
-            <a href="https://en.wikipedia.org/wiki/Astronomical_interferometer" target="_blank" rel="noopener noreferrer">Astronomical interferometer (Wikipedia)</a>
-            <a href="https://en.wikipedia.org/wiki/Rayleigh_criterion" target="_blank" rel="noopener noreferrer">Rayleigh criterion</a>
-            <a href="https://en.wikipedia.org/wiki/Angular_resolution" target="_blank" rel="noopener noreferrer">Angular resolution</a>
+            {%- for ref in tools.telescopeCalculator.references %}
+            <a href="{{ ref.href }}" target="_blank" rel="noopener noreferrer">{{ ref.title }}</a>
+            {%- endfor %}
           </div>
         </div>
       </div>
@@ -280,14 +258,3 @@
         </section>
       </main>
     </div>
-
-    <footer class="site-footer">
-      <span>Ideal, diffraction-limited systems only · Runs offline · Zero dependencies</span>
-      <a href="../">Back to jarvisclark.com</a>
-    </footer>
-  </div>
-
-  <script src="../assets/site.js" defer></script>
-  <script src="calc.js" defer></script>
-</body>
-</html>

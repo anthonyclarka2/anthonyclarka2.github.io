@@ -1,0 +1,105 @@
+{
+  "title": "Anthony Clark — jarvisclark.com",
+  "accessibleTitle": "Anthony Clark — Accessible Plain Page — jarvisclark.com",
+  "description": "Personal site of Anthony Clark — Sysadmin and DevOps engineer in Hampshire, UK. Interactive tools, public open source projects, and contact details.",
+  "accessibleDescription": "Low-vision and screen-reader friendly plain HTML version of Anthony Clark's landing page at jarvisclark.com.",
+  "about": {
+    "name": "Anthony Clark",
+    "bio": "Hello, I'm Anthony. I'm a Sysadmin and DevOps engineer who codes, and I'm based in Hampshire in the UK. I'm currently exploring LLMs and building all those ideas I've had over the years. I'm looking for work, let's connect!"
+  },
+  "contacts": [
+    {
+      "label": "GitHub",
+      "sub": "· @anthonyclarka2",
+      "href": "https://github.com/anthonyclarka2",
+      "external": true,
+      "icon": "#ic-comms",
+      "color": "ic-blue",
+      "plainLabel": "GitHub: github.com/anthonyclarka2 (@anthonyclarka2)"
+    },
+    {
+      "label": "anthonyclarka2@gmail.com",
+      "sub": "",
+      "href": "mailto:anthonyclarka2@gmail.com",
+      "external": false,
+      "icon": "#ic-comms",
+      "color": "ic-apricot",
+      "plainLabel": "Email: anthonyclarka2@gmail.com"
+    },
+    {
+      "label": "Bluesky",
+      "sub": "· @zip.mu.social",
+      "href": "https://bsky.app/profile/zip.mu.social",
+      "external": true,
+      "icon": "#ic-comms",
+      "color": "ic-sage",
+      "plainLabel": "Bluesky: @zip.mu.social"
+    },
+    {
+      "label": "LinkedIn",
+      "sub": "· /in/anthonyclarka2",
+      "href": "https://www.linkedin.com/in/anthonyclarka2/",
+      "external": true,
+      "icon": "#ic-comms",
+      "color": "ic-plum",
+      "plainLabel": "LinkedIn: linkedin.com/in/anthonyclarka2"
+    },
+    {
+      "label": "sifa.id",
+      "sub": "· zip.mu.social",
+      "href": "https://sifa.id/p/zip.mu.social",
+      "external": true,
+      "icon": "#ic-comms",
+      "color": "ic-coral",
+      "plainLabel": "sifa.id: sifa.id/p/zip.mu.social"
+    }
+  ],
+  "tools": [
+    {
+      "title": "Interplanetary Telescope Resolution Calculator",
+      "description": "Compare diffraction-limited resolving power for single dishes and interferometers across solar system distances.",
+      "href": "./telescope-calculator/",
+      "cta": "Launch Calculator →",
+      "icon": "#ic-telescope",
+      "color": "ic-apricot"
+    }
+  ],
+  "projects": [
+    {
+      "name": "keytog",
+      "href": "https://github.com/anthonyclarka2/keytog",
+      "description": "ATProto Keybase in Rust.",
+      "language": "Rust",
+      "shortTag": "Rust",
+      "icon": "#ic-key",
+      "color": "ic-coral"
+    },
+    {
+      "name": "sothspell",
+      "href": "https://github.com/anthonyclarka2/sothspell",
+      "description": "An LLM-guided and narrated walkthrough of your codebase.",
+      "language": "TypeScript",
+      "shortTag": "TS",
+      "icon": "#ic-book",
+      "color": "ic-plum"
+    },
+    {
+      "name": "example-phase-workflow",
+      "href": "https://github.com/anthonyclarka2/example-phase-workflow",
+      "description": "An agentic command and workflow for implementing a phase of a roadmap.",
+      "language": "Workflow",
+      "shortTag": "Flow",
+      "icon": "#ic-nodes",
+      "color": "ic-sage"
+    },
+    {
+      "name": "getael",
+      "href": "https://tangled.org/zip.mu.social/getael",
+      "description": "Read-only macOS home directory disk usage cartography & APFS telemetry service.",
+      "language": "Rust",
+      "shortTag": "Rust",
+      "icon": "#ic-disk",
+      "color": "ic-blue"
+    }
+  ]
+}

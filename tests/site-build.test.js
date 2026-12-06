@@ -1,0 +1,171 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const { SITE_DIR } = require('./helpers/site-dir');
+const REPO_ROOT = path.resolve(__dirname, '..');
+
+function walkFiles(dir, base = dir) {
+  const results = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const fullPath = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      results.push(...walkFiles(fullPath, base));
+    } else {
+      results.push(path.relative(base, fullPath).split(path.sep).join('/'));
+    }
+  }
+  return results.sort();
+}
+
+test('built _site/ contains only allowlisted publishable files and no source leaks', () => {
+  const files = walkFiles(SITE_DIR);
+  assert.deepEqual(files, [
+    '.well-known/site.standard.publication',
+    'CNAME',
+    'accessible.html',
+    'assets/site.css',
+    'assets/site.js',
+    'assets/theme.js',
+    'index.html',
+    'index.html.md',
+    'llms-full.txt',
+    'llms.txt',
+    'telescope-calculator/accessible.html',
+    'telescope-calculator/calc.css',
+    'telescope-calculator/calc.js',
+    'telescope-calculator/index.html',
+    'telescope-calculator/index.html.md',
+  ]);
+});
+
+test('legacy committed docs/ directory has been retired', () => {
+  assert.equal(fs.existsSync(path.join(REPO_ROOT, 'docs')), false);
+});
+
+test('every generated HTML page enforces strict CSP and advertises its Markdown companion', () => {
+  const htmlFiles = walkFiles(SITE_DIR).filter((file) => file.endsWith('.html'));
+  assert.ok(htmlFiles.length >= 4);
+
+  for (const relPath of htmlFiles) {
+    const html = fs.readFileSync(path.join(SITE_DIR, relPath), 'utf8');
+    assert.match(
+      html,
+      /<meta http-equiv="Content-Security-Policy"[^>]*default-src 'none'[^>]*style-src 'self'/,
+      `${relPath} missing strict CSP`
+    );
+    assert.doesNotMatch(html, /unsafe-inline/, `${relPath} must not allow unsafe-inline`);
+    assert.doesNotMatch(html, /\sstyle\s*=/i, `${relPath} must not contain inline style=`);
+    assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)[^>]*>/i, `${relPath} must not contain inline <script>`);
+    assert.match(
+      html,
+      /<link rel="alternate" type="text\/markdown" href="\.\/index\.html\.md">/,
+      `${relPath} missing Markdown alternate link`
+    );
+  }
+});
+
+test('every accessible.html is zero-JS, semantic, and paired with index.html and index.html.md', () => {
+  const files = new Set(walkFiles(SITE_DIR));
+  const accessibleFiles = [...files].filter((file) => path.basename(file) === 'accessible.html');
+  assert.ok(accessibleFiles.length >= 2);
+
+  for (const relPath of accessibleFiles) {
+    const dir = path.dirname(relPath);
+    const prefix = dir === '.' ? '' : `${dir}/`;
+    assert.ok(files.has(`${prefix}index.html`), `Missing ${prefix}index.html`);
+    assert.ok(files.has(`${prefix}index.html.md`), `Missing ${prefix}index.html.md`);
+
+    const html = fs.readFileSync(path.join(SITE_DIR, relPath), 'utf8');
+    assert.match(html, /script-src 'none'/);
+    assert.doesNotMatch(html, /<script[\s>]/i);
+    assert.equal((html.match(/<h1[\s>]/g) || []).length, 1);
+    assert.match(html, /<main[^>]*id="main-content"/);
+  }
+});
+
+test('telescope calculator accessible overview and Markdown include formulas, controls, and safe links', () => {
+  const accHtml = fs.readFileSync(path.join(SITE_DIR, 'telescope-calculator/accessible.html'), 'utf8');
+  const md = fs.readFileSync(path.join(SITE_DIR, 'telescope-calculator/index.html.md'), 'utf8');
+
+  for (const content of [accHtml, md]) {
+    assert.ok(content.includes('Interplanetary Telescope Resolution Calculator'));
+    assert.ok(content.includes('θ = k · λ / D'));
+    assert.ok(content.includes('B = (N − 1) · s'));
+    assert.ok(content.includes('Aperture diameter D'));
+  }
+
+  assert.match(accHtml, /href="\.\/index\.html"/);
+  assert.match(accHtml, /href="\.\.\/accessible\.html"/);
+  const extLinks = accHtml.match(/<a\s+[^>]*href="https:\/\/[^"]+"[^>]*>/g) || [];
+  assert.ok(extLinks.length >= 4);
+  for (const tag of extLinks) {
+    assert.match(tag, /rel="noopener noreferrer"/);
+  }
+});
+
+test('/llms.txt and /llms-full.txt index valid Markdown pages and full content', () => {
+  const llmsTxt = fs.readFileSync(path.join(SITE_DIR, 'llms.txt'), 'utf8');
+  const llmsFull = fs.readFileSync(path.join(SITE_DIR, 'llms-full.txt'), 'utf8');
+
+  assert.match(llmsTxt, /^# jarvisclark\.com/m);
+  assert.ok(llmsTxt.includes('https://www.jarvisclark.com/index.html.md'));
+  assert.ok(llmsTxt.includes('https://www.jarvisclark.com/telescope-calculator/index.html.md'));
+
+  const urls = llmsTxt.match(/https:\/\/www\.jarvisclark\.com\/[^\s)]+/g) || [];
+  assert.ok(urls.length >= 2);
+  for (const url of urls) {
+    const rel = url.replace('https://www.jarvisclark.com/', '');
+    assert.ok(fs.existsSync(path.join(SITE_DIR, rel)), `llms.txt target missing: ${rel}`);
+  }
+
+  assert.ok(llmsFull.includes('Anthony Clark'));
+  assert.ok(llmsFull.includes('Interplanetary Telescope Resolution Calculator'));
+  assert.ok(llmsFull.includes('θ = k · λ / D'));
+});
+
+test('src/_lib/markdown.js renders deterministic Markdown and llms index outputs', () => {
+  const {
+    renderLandingMarkdown,
+    renderToolMarkdown,
+    renderLlmsTxt,
+    renderLlmsFullTxt,
+  } = require(path.join(REPO_ROOT, 'src/_lib/markdown.js'));
+
+  const site = { domain: 'jarvisclark.com', url: 'https://www.jarvisclark.com', location: 'Hampshire, UK' };
+  const md = renderLandingMarkdown(
+    {
+      about: { name: 'Anthony Clark', bio: 'Sysadmin and DevOps engineer.' },
+      tools: [{ title: 'Telescope Calc', description: 'Optics.', href: './telescope-calculator/' }],
+      projects: [{ name: 'keytog', language: 'Rust', href: 'https://github.com/anthonyclarka2/keytog', description: 'Keybase in Rust.' }],
+      contacts: [{ label: 'GitHub', sub: '· @anthonyclarka2', href: 'https://github.com/anthonyclarka2' }],
+    },
+    site
+  );
+  assert.match(md, /^# Anthony Clark/m);
+  assert.ok(md.includes('https://www.jarvisclark.com/telescope-calculator/'));
+  assert.ok(md.includes('[keytog](https://github.com/anthonyclarka2/keytog) (Rust)'));
+
+  const toolMd = renderToolMarkdown(
+    {
+      slug: 'calc',
+      title: 'Calc',
+      description: 'Desc.',
+      controls: [{ section: 'Target', items: ['Distance'] }],
+      formulas: [{ eq: 'a = b', note: 'Simple.' }],
+      references: [{ title: 'Wiki', href: 'https://example.com' }],
+    },
+    site
+  );
+  assert.match(toolMd, /^# Calc/m);
+  assert.ok(toolMd.includes('`a = b`'));
+
+  const llms = renderLlmsTxt(site, [{ title: 'Home', path: '/index.html.md', description: 'Bio.' }]);
+  assert.ok(llms.includes('- [Home](https://www.jarvisclark.com/index.html.md): Bio.'));
+
+  const full = renderLlmsFullTxt(site, [md, toolMd]);
+  assert.ok(full.includes('\n---\n'));
+});

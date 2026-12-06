@@ -1,0 +1,77 @@
+{
+  "telescopeCalculator": {
+    "slug": "telescope-calculator",
+    "title": "Interplanetary Telescope Resolution Calculator",
+    "pageTitle": "Interplanetary Telescope Resolution Calculator — jarvisclark.com",
+    "accessibleTitle": "Interplanetary Telescope Resolution Calculator — Accessible Overview — jarvisclark.com",
+    "description": "Calculate diffraction-limited angular and linear resolution for single telescopes and interferometers across interplanetary distances.",
+    "summary": "A diffraction-limited telescope of diameter D viewing at wavelength λ from a distance L can separate features no smaller than θ · L, where θ = k · λ / D. An array of N telescopes spaced s apart acts — for resolution only — like a single mirror of diameter equal to the longest baseline, B = (N − 1) · s. Everything is reported in metres, not radians.",
+    "controls": [
+      {
+        "section": "Target",
+        "items": [
+          "Distance (AU, light-min, or light-hr) with solar system target presets",
+          "Wavelength λ (nm, µm, mm, cm, or m) with optical/radio presets",
+          "Criterion: Rayleigh (k = 1.22, circular aperture) or Simple (k = 1.00, uniform aperture)"
+        ]
+      },
+      {
+        "section": "Single Telescope",
+        "items": [
+          "Aperture diameter D (mm, cm, m, or km) with real observatory presets"
+        ]
+      },
+      {
+        "section": "Interferometer",
+        "items": [
+          "Enable telescope array toggle",
+          "Number of telescopes N (2 to 200)",
+          "Spacing s (m or km) between equidistant elements"
+        ]
+      }
+    ],
+    "formulas": [
+      {
+        "eq": "θ = k · λ / D [radians]",
+        "note": "Diffraction-limited angular resolution of a circular aperture. Under the Rayleigh criterion (k = 1.22), sin θ = 1.22 λ / D; the Airy disk full width to first null is 2.44 λ / D."
+      },
+      {
+        "eq": "s_min = θ · L = k · λ · L / D [metres]",
+        "note": "Small-angle conversion from angular resolution to linear object size at distance L; resolvable size scales linearly with distance."
+      },
+      {
+        "eq": "B = (N − 1) · s → θ_if = k · λ / B, s_min,if = θ_if · L",
+        "note": "End-to-end baseline of an equidistant N-element line array; adding elements only improves resolution by extending B."
+      },
+      {
+        "eq": "θ_max ≈ λ / s [largest measurable angular size]",
+        "note": "Grating-lobe limit: a sparse discrete array cannot cleanly measure extended sources much larger than λ / s."
+      }
+    ],
+    "notes": [
+      "Thinned-array curse: collecting area scales with real aperture area, not B².",
+      "Coherence & baselines: visible-light interferometry requires sub-wavelength optical path matching (e.g. ~130 m at VLTI vs thousands of kilometres in radio VLBI).",
+      "Seeing: ground telescopes are typically seeing-limited (~1″) unless using space platforms or adaptive optics.",
+      "Orientation: (N − 1)s is the best-case baseline perpendicular to the source.",
+      "Distance units: 1 AU = 1.495978707×10¹¹ m · 1 light-minute = 1.79875×10¹⁰ m · 1 light-hour = 1.07925×10¹² m."
+    ],
+    "references": [
+      {
+        "title": "Diffraction-limited system (Wikipedia)",
+        "href": "https://en.wikipedia.org/wiki/Diffraction-limited_system"
+      },
+      {
+        "title": "Astronomical interferometer (Wikipedia)",
+        "href": "https://en.wikipedia.org/wiki/Astronomical_interferometer"
+      },
+      {
+        "title": "Rayleigh criterion (Wikipedia)",
+        "href": "https://en.wikipedia.org/wiki/Rayleigh_criterion"
+      },
+      {
+        "title": "Angular resolution (Wikipedia)",
+        "href": "https://en.wikipedia.org/wiki/Angular_resolution"
+      }
+    ]
+  }
+}
