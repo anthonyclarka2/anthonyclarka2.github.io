@@ -1,0 +1,7 @@
+{
+  "files": ["_site/**/*.html"],
+  "exclude": ["_site/**/accessible.html"],
+  "insertBefore": "</body>",
+  "commentSyntax": "html",
+  "cspChecked": true
+}
