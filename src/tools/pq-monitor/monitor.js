@@ -350,7 +350,67 @@
     `;
   }
 
+  function renderDnsDomain() {
+    const mount = $('domain-mount-dns');
+    const dns = data.domains.dns;
+    if (!mount || !dns) return;
+    const resolvers = dns.resolvers || [];
+    const pqCount = resolvers.filter((r) => (r.dot && r.dot.pqKexSupported) || (r.doh && r.doh.pqKexSupported)).length;
+    const resolverRows = resolvers.map((r) => `<tr>
+  <th scope="row">${escapeHtml(r.name)} <span class="method-badge">${escapeHtml(r.verificationMethod)}</span></th>
+  <td>${statusPill(r.dot && r.dot.pqKexSupported, 'PQ KEX', 'Classical')} <code>${escapeHtml(r.dot && r.dot.selectedGroup)}</code></td>
+  <td>${statusPill(r.doh && r.doh.pqKexSupported, 'PQ KEX', 'Classical')} <code>${escapeHtml(r.doh && r.doh.selectedGroup)}</code></td>
+  <td><a href="${escapeHtml(r.docUrl)}" target="_blank" rel="noopener noreferrer">Docs ↗</a></td>
+</tr>`).join('');
+
+    const dnssecRows = (dns.dnssec || []).map((d) => `<tr>
+  <th scope="row">${escapeHtml(d.name)} <span class="method-badge">${escapeHtml(d.verificationMethod)}</span></th>
+  <td>${statusPill(d.compliant, 'Compliant', 'Not compliant')}</td>
+  <td>${escapeHtml(d.summary)} <a href="${escapeHtml(d.docUrl)}" target="_blank" rel="noopener noreferrer">Docs ↗</a></td>
+</tr>`).join('');
+
+    mount.innerHTML = `
+      <div class="chain-strip">
+        <div class="chain-card"><div><div class="chain-label">Resolvers with PQ Transport</div><div class="chain-sub">DoT (853) / DoH (443)</div></div><span class="status-pill is-compliant">${pqCount} / ${resolvers.length}</span></div>
+        <div class="chain-card"><div><div class="chain-label">DNSSEC PQ Signing</div><div class="chain-sub">IETF / IANA / Root Zone</div></div>${statusPill(false, 'Deployed', 'Classical')}</div>
+        <div class="chain-card"><div><div class="chain-label">Verification Mix</div><div class="chain-sub">Transport live · DNSSEC spec</div></div><span class="method-badge">mixed</span></div>
+      </div>
+      <section class="section-card" aria-labelledby="dns-resolver-heading">
+        <h2 id="dns-resolver-heading">Public Resolvers (DoT &amp; DoH Transport)</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Resolver</th>
+                <th scope="col">DoT (port 853)</th>
+                <th scope="col">DoH (port 443)</th>
+                <th scope="col">Docs</th>
+              </tr>
+            </thead>
+            <tbody>${resolverRows}</tbody>
+          </table>
+        </div>
+      </section>
+      <section class="section-card" aria-labelledby="dnssec-heading">
+        <h2 id="dnssec-heading">DNSSEC Post-Quantum Standardization</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Component</th>
+                <th scope="col">Status</th>
+                <th scope="col">Details</th>
+              </tr>
+            </thead>
+            <tbody>${dnssecRows}</tbody>
+          </table>
+        </div>
+      </section>
+    `;
+  }
+
   bindEvents();
   renderGitDomain();
   renderTlsDomain();
+  renderDnsDomain();
 })();

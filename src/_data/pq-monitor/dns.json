@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 1,
+  "domain": "dns",
+  "title": "DNS",
+  "description": "Probes DNS-over-TLS (port 853) and DNS-over-HTTPS (port 443) PQ key-share negotiation on major public resolvers, alongside DNSSEC post-quantum algorithm standardization.",
+  "lastChanged": "2026-12-06",
+  "resolvers": [
+    {
+      "id": "cloudflare",
+      "name": "Cloudflare 1.1.1.1",
+      "dotHost": "one.one.one.one",
+      "dohHost": "cloudflare-dns.com",
+      "verificationMethod": "live-probe",
+      "dot": {
+        "supported": true,
+        "tlsVersion": "TLS 1.3",
+        "selectedGroup": "X25519MLKEM768",
+        "pqKexSupported": true
+      },
+      "doh": {
+        "supported": true,
+        "tlsVersion": "TLS 1.3",
+        "selectedGroup": "X25519MLKEM768",
+        "pqKexSupported": true
+      },
+      "docUrl": "https://developers.cloudflare.com/1.1.1.1/encryption/"
+    },
+    {
+      "id": "google",
+      "name": "Google Public DNS",
+      "dotHost": "dns.google",
+      "dohHost": "dns.google",
+      "verificationMethod": "live-probe",
+      "dot": {
+        "supported": true,
+        "tlsVersion": "TLS 1.3",
+        "selectedGroup": "X25519MLKEM768",
+        "pqKexSupported": true
+      },
+      "doh": {
+        "supported": true,
+        "tlsVersion": "TLS 1.3",
+        "selectedGroup": "X25519MLKEM768",
+        "pqKexSupported": true
+      },
+      "docUrl": "https://developers.google.com/speed/public-dns/docs/dns-over-tls"
+    },
+    {
+      "id": "quad9",
+      "name": "Quad9",
+      "dotHost": "dns.quad9.net",
+      "dohHost": "dns.quad9.net",
+      "verificationMethod": "live-probe",
+      "dot": {
+        "supported": true,
+        "tlsVersion": "TLS 1.3",
+        "selectedGroup": "x25519",
+        "pqKexSupported": false
+      },
+      "doh": {
+        "supported": true,
+        "tlsVersion": "TLS 1.3",
+        "selectedGroup": "x25519",
+        "pqKexSupported": false
+      },
+      "docUrl": "https://docs.quad9.net/"
+    },
+    {
+      "id": "nextdns",
+      "name": "NextDNS",
+      "dotHost": "dns.nextdns.io",
+      "dohHost": "dns.nextdns.io",
+      "verificationMethod": "live-probe",
+      "dot": {
+        "supported": true,
+        "tlsVersion": "TLS 1.3",
+        "selectedGroup": "X25519MLKEM768",
+        "pqKexSupported": true
+      },
+      "doh": {
+        "supported": true,
+        "tlsVersion": "TLS 1.3",
+        "selectedGroup": "X25519MLKEM768",
+        "pqKexSupported": true
+      },
+      "docUrl": "https://nextdns.io/"
+    }
+  ],
+  "dnssec": [
+    {
+      "id": "iana-dnssec-registry",
+      "name": "IANA DNSSEC PQ Algorithm Registry",
+      "verificationMethod": "spec-and-release",
+      "compliant": false,
+      "summary": "IETF DNSOP / IANA DNSSEC algorithm numbers currently cover RSA, ECDSA, and EdDSA; ML-DSA / Falcon / SLH-DSA DNSSEC profiles remain in standardization.",
+      "docUrl": "https://www.iana.org/assignments/dns-sec-alg-numbers/dns-sec-alg-numbers.xhtml"
+    },
+    {
+      "id": "root-zone-dnssec",
+      "name": "Root Zone DNSSEC",
+      "verificationMethod": "spec-and-release",
+      "compliant": false,
+      "summary": "Root zone KSK/ZSK signing uses classical RSA-2048; UDP packet size constraints make stateful/lattice PQ DNSSEC signatures an active research and IETF engineering topic.",
+      "docUrl": "https://www.iana.org/dnssec"
+    }
+  ]
+}

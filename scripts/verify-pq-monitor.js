@@ -6,6 +6,7 @@ const path = require('node:path');
 const { runWithConcurrency, fetchPolite, semanticEqual } = require('./pq-probes/polite.js');
 const { probeSshHost, fetchHomebrewOpenSsh, reconcileGitStatus } = require('./pq-probes/ssh-kex.js');
 const { probeTlsEndpoint, inspectTlsCertificate, reconcileTlsStatus } = require('./pq-probes/tls-kex.js');
+const { probeDnsResolver, reconcileDnsStatus } = require('./pq-probes/dns-probe.js');
 
 const DATA_DIR = path.resolve(__dirname, '../src/_data/pq-monitor');
 const VALIDATOR_CACHE_PATH = path.resolve(__dirname, '../.cache/pq-http-validators.json');
@@ -169,9 +170,59 @@ async function verifyTlsDomain(manifest, validators) {
   };
 }
 
+async function verifyDnsDomain(manifest, validators) {
+  const resolvers = manifest.resolvers || [];
+  const probeResults = await runWithConcurrency(
+    resolvers,
+    (r) => probeDnsResolver(r),
+    { maxConcurrency: 2, minDelayMs: 600, getHost: (r) => r.dohHost || r.dotHost }
+  );
+  const probeMap = new Map(probeResults.map((r) => [r.id, r]));
+
+  const urls = [
+    ...resolvers.filter((r) => !r.skipLinkCheck && r.docUrl).map((r) => r.docUrl),
+    ...(manifest.dnssec || []).filter((d) => !d.skipLinkCheck && d.docUrl).map((d) => d.docUrl),
+  ];
+  const linkResults = await checkUrlsPolitely(urls, validators);
+
+  let probeSuccesses = 0;
+  let probeFailures = 0;
+  for (const r of probeResults) {
+    const dotOk = r.dot && r.dot.ok;
+    const dohOk = r.doh && r.doh.ok;
+    if (dotOk || dohOk) {
+      probeSuccesses += 1;
+      process.stdout.write(
+        `[dns] DNS OK: ${r.id} (DoT=${dotOk ? r.dot.selectedGroup : 'err'}, DoH=${dohOk ? r.doh.selectedGroup : 'err'})\n`
+      );
+    } else {
+      probeFailures += 1;
+      process.stderr.write(`[dns] DNS WARN (preserving last-known-good): ${r.id}\n`);
+    }
+  }
+
+  let docFailures = 0;
+  for (const l of linkResults) {
+    if (l.ok) {
+      process.stdout.write(`[dns] DOC OK (${l.status}${l.notModified ? ' cached' : ''}): ${l.url}\n`);
+    } else {
+      docFailures += 1;
+      process.stderr.write(`[dns] DOC WARN: ${l.url} (${l.status || l.error})\n`);
+    }
+  }
+
+  return {
+    next: reconcileDnsStatus(manifest, probeMap),
+    allLiveProbesFailed: resolvers.length > 0 && probeSuccesses === 0,
+    probeFailures,
+    docFailures,
+  };
+}
+
 const DOMAIN_VERIFIERS = {
   git: verifyGitDomain,
   tls: verifyTlsDomain,
+  dns: verifyDnsDomain,
 };
 
 function parseArgs(argv) {

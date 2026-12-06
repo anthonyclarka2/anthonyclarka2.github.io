@@ -14,6 +14,8 @@ plainNav:
     label: Git, SSH & YubiKey
   - href: "#domain-tls"
     label: TLS / HTTPS
+  - href: "#domain-dns"
+    label: DNS
   - href: "#notes"
     label: Architecture & Notes
   - href: "#references"
@@ -95,6 +97,36 @@ eleventyComputed:
           {%- endfor %}
         </tbody>
       </table>
+      {%- endif %}
+
+      {%- if pqMonitor.domains.dns %}
+      <h2 id="domain-dns">{{ pqMonitor.domains.dns.title }}</h2>
+      <p>{{ pqMonitor.domains.dns.description }}</p>
+      <h3>Encrypted DNS Transport (DoT / DoH)</h3>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Resolver</th>
+            <th scope="col">DoT (853)</th>
+            <th scope="col">DoH (443)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {%- for r in pqMonitor.domains.dns.resolvers %}
+          <tr>
+            <th scope="row">{{ r.name }} [{{ r.verificationMethod }}]</th>
+            <td><code>{{ r.dot.selectedGroup }}</code> ({% if r.dot.pqKexSupported %}PQ KEX{% else %}Classical{% endif %})</td>
+            <td><code>{{ r.doh.selectedGroup }}</code> ({% if r.doh.pqKexSupported %}PQ KEX{% else %}Classical{% endif %})</td>
+          </tr>
+          {%- endfor %}
+        </tbody>
+      </table>
+      <h3>DNSSEC PQ Readiness</h3>
+      <ul>
+        {%- for d in pqMonitor.domains.dns.dnssec %}
+        <li><strong>{{ d.name }}</strong> [{{ d.verificationMethod }}]: {% if d.compliant %}Compliant{% else %}Not compliant{% endif %} — {{ d.summary }} <a href="{{ d.docUrl }}" rel="noopener noreferrer">Docs</a></li>
+        {%- endfor %}
+      </ul>
       {%- endif %}
 
       <h2 id="notes">Visitor Isolation &amp; Scheduling</h2>
