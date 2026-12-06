@@ -51,7 +51,7 @@ Applies to the landing page, project descriptions, project documentation, and te
 
 ### `tool` Pages
 
-Applies to interactive calculators and games (`telescope-calculator`, planned `slide-rule`, `pq-git`, and future tools). Interactive tools keep bespoke HTML, CSS, and JavaScript wrapped in a shared Eleventy `tool` layout (strict CSP, topbar, `theme.js`, CSS `data-a11y-mode="accessible"`, and `<link rel="alternate" type="text/markdown" href="./index.html.md">`). Because interactive tools cannot execute without JavaScript, each tool provides:
+Applies to interactive calculators and games (`telescope-calculator`, planned `slide-rule`, `pq-monitor`, and future tools). Interactive tools keep bespoke HTML, CSS, and JavaScript wrapped in a shared Eleventy `tool` layout (strict CSP, topbar, `theme.js`, CSS `data-a11y-mode="accessible"`, and `<link rel="alternate" type="text/markdown" href="./index.html.md">`). Because interactive tools cannot execute without JavaScript, each tool provides:
 
 1. Built-in accessibility: full keyboard operation, ARIA live regions, semantic inputs, and Low-Vision Mode support.
 2. An auto-generated zero-JS `/<tool>/accessible.html` overview, manual, controls, and formulas page, `/<tool>/index.html.md` linked in `/llms.txt`, and an entry in `.cache/standard-site-manifest.json` for the tool overview.
@@ -147,7 +147,7 @@ The current CSP sets `img-src 'none'`. Inline article SVGs at build time via a c
 ### Phase 5: Interactive Tools and Games Convention + Cross-Repo Docs (Future)
 
 - **Tasks:**
-  - Standardize the `src/tools/<slug>/` blueprint for `slide-rule`, `pq-git`, and future tools or games (shared shell, keyboard/ARIA checklist, auto-generated `accessible.html` manual and `index.html.md`).
+  - Standardize the `src/tools/<slug>/` blueprint for `slide-rule`, `pq-monitor` (see `plans/PQ-MONITOR.md` for the scheduled GitHub Actions collector and `connect-src 'none'` static snapshot), and future tools or games (shared shell, keyboard/ARIA checklist, auto-generated `accessible.html` manual and `index.html.md`).
   - Optional release automation to pull upstream `README.md` or `docs/` from project repositories (`keytog`, `sothspell`, `getael`) on release.
 - **Exit criteria:** New tools/games drop into `src/tools/<slug>/` with zero boilerplate duplication and automatic `/llms.txt`, `/llms-full.txt`, `accessible.html`, and Standard.site overview registration.
 
