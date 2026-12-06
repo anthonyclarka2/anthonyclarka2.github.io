@@ -127,7 +127,7 @@ The current CSP sets `img-src 'none'`. Inline article SVGs at build time via a c
   - Expand `/llms.txt` and `/llms-full.txt` into structured sections (Home, Projects, Docs, Tools).
 - **Exit criteria:** Adding a Markdown file under `src/projects/` or `src/docs/<project>/` automatically produces all three page outputs and updates `/llms.txt`, `/llms-full.txt`, and homepage links.
 
-### Phase 3: Technical Articles, Syntax Highlighting, and Accessible SVGs
+### Phase 3: Technical Articles, Syntax Highlighting, and Accessible SVGs (Complete)
 
 - **Tasks:**
   - Add `src/articles/<slug>.md` collection and `/articles/` index (`index.html`, `accessible.html`, `index.html.md`).

@@ -9,6 +9,13 @@ const {
   renderLlmsFullTxt,
 } = require('./src/_lib/markdown.js');
 const { buildDocNavigation } = require('./src/_lib/docs-nav.js');
+const { createMarkdownEngine } = require('./src/_lib/markdown-engine.js');
+const {
+  renderSvgFigureMarker,
+  expandSvgFigurePlaceholders,
+  toAccessibleHtml,
+  expandSvgShortcodesInMarkdown,
+} = require('./src/_lib/svg-figure.js');
 
 function sortByOrder(items) {
   return (items || []).slice().sort((a, b) => {
@@ -61,11 +68,18 @@ function buildStructuredLlmsTxt(site, landing, tools, collections) {
     },
     {
       heading: 'Articles',
-      entries: articles.map((item) => ({
-        title: item.data.title,
-        path: `${item.data.basePath}index.html.md`,
-        description: item.data.description,
-      })),
+      entries: [
+        {
+          title: 'Technical Articles',
+          path: '/articles/index.html.md',
+          description: `Technical articles by ${site.author}.`,
+        },
+        ...articles.map((item) => ({
+          title: item.data.title,
+          path: `${item.data.basePath}index.html.md`,
+          description: item.data.description,
+        })),
+      ],
     },
     {
       heading: 'Tools',
@@ -91,8 +105,8 @@ function buildStructuredLlmsFullTxt(site, landing, tools, collections) {
     renderLandingMarkdown(landing, site, projects),
     renderProjectsIndexMarkdown(projects, site),
     ...projects.map((item) => renderMultiOutputMarkdown(item, site)),
-    ...docs.map((item) => renderMultiOutputMarkdown(item, site)),
-    ...articles.map((item) => renderMultiOutputMarkdown(item, site)),
+    ...docs.map((item) => renderMultiOutputMarkdown(item, site, { transformBody: expandSvgShortcodesInMarkdown })),
+    ...articles.map((item) => renderMultiOutputMarkdown(item, site, { transformBody: expandSvgShortcodesInMarkdown })),
     renderToolMarkdown(tools.telescopeCalculator, site),
   ];
 
@@ -113,6 +127,22 @@ module.exports = function (eleventyConfig) {
     'src/tools/telescope-calculator/calc.js': 'telescope-calculator/calc.js',
   });
 
+  eleventyConfig.setLibrary('md', createMarkdownEngine());
+
+  eleventyConfig.addNunjucksShortcode('svgFigure', (name, caption) => renderSvgFigureMarker(name, caption));
+
+  eleventyConfig.addTransform('svgFigure', function (content) {
+    const outputPath = this.page && this.page.outputPath;
+    if (outputPath && outputPath.endsWith('.html')) {
+      const expanded = expandSvgFigurePlaceholders(content);
+      if (outputPath.endsWith('accessible.html')) {
+        return toAccessibleHtml(expanded);
+      }
+      return expanded;
+    }
+    return content;
+  });
+
   eleventyConfig.addCollection('multiOutputPages', (collectionApi) => {
     const items = [
       ...collectionApi.getFilteredByTag('projects'),
@@ -127,11 +157,13 @@ module.exports = function (eleventyConfig) {
     const currentItem = (docsCollection || []).find((entry) => entry.page && page && entry.page.inputPath === page.inputPath);
     return buildDocNavigation(docsCollection, currentItem || { data: {} });
   });
-  eleventyConfig.addFilter('accessibleHtml', (html) => String(html || ''));
+  eleventyConfig.addFilter('accessibleHtml', (html) => toAccessibleHtml(html));
 
   eleventyConfig.addNunjucksGlobal('landingMarkdown', renderLandingMarkdown);
   eleventyConfig.addNunjucksGlobal('projectsIndexMarkdown', renderProjectsIndexMarkdown);
-  eleventyConfig.addNunjucksGlobal('multiOutputMarkdown', renderMultiOutputMarkdown);
+  eleventyConfig.addNunjucksGlobal('multiOutputMarkdown', (item, site) =>
+    renderMultiOutputMarkdown(item, site, { transformBody: expandSvgShortcodesInMarkdown })
+  );
   eleventyConfig.addNunjucksGlobal('toolMarkdown', renderToolMarkdown);
   eleventyConfig.addNunjucksGlobal('llmsTxt', renderLlmsTxt);
   eleventyConfig.addNunjucksGlobal('llmsFullTxt', renderLlmsFullTxt);

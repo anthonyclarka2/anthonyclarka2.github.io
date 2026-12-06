@@ -1,0 +1,6 @@
+{
+  "layout": "layouts/article.njk",
+  "tags": ["articles"],
+  "contentType": "article",
+  "standardSiteEligible": true
+}

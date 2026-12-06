@@ -27,6 +27,12 @@ test('built _site/ contains only allowlisted publishable files and no source lea
     '.well-known/site.standard.publication',
     'CNAME',
     'accessible.html',
+    'articles/accessible.html',
+    'articles/index.html',
+    'articles/index.html.md',
+    'articles/single-source-accessible-eleventy/accessible.html',
+    'articles/single-source-accessible-eleventy/index.html',
+    'articles/single-source-accessible-eleventy/index.html.md',
     'assets/site.css',
     'assets/site.js',
     'assets/theme.js',
@@ -138,10 +144,12 @@ test('/llms.txt and /llms-full.txt index valid Markdown pages and full content',
   assert.match(llmsTxt, /^## Home/m);
   assert.match(llmsTxt, /^## Projects/m);
   assert.match(llmsTxt, /^## Documentation/m);
+  assert.match(llmsTxt, /^## Articles/m);
   assert.match(llmsTxt, /^## Tools/m);
   assert.ok(llmsTxt.includes('https://www.jarvisclark.com/index.html.md'));
   assert.ok(llmsTxt.includes('https://www.jarvisclark.com/projects/keytog/index.html.md'));
   assert.ok(llmsTxt.includes('https://www.jarvisclark.com/docs/site/index.html.md'));
+  assert.ok(llmsTxt.includes('https://www.jarvisclark.com/articles/single-source-accessible-eleventy/index.html.md'));
   assert.ok(llmsTxt.includes('https://www.jarvisclark.com/telescope-calculator/index.html.md'));
 
   const urls = llmsTxt.match(/https:\/\/www\.jarvisclark\.com\/[^\s)]+/g) || [];
