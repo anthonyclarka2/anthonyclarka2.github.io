@@ -16,6 +16,8 @@ plainNav:
     label: TLS / HTTPS
   - href: "#domain-dns"
     label: DNS
+  - href: "#domain-email"
+    label: Email
   - href: "#notes"
     label: Architecture & Notes
   - href: "#references"
@@ -125,6 +127,61 @@ eleventyComputed:
       <ul>
         {%- for d in pqMonitor.domains.dns.dnssec %}
         <li><strong>{{ d.name }}</strong> [{{ d.verificationMethod }}]: {% if d.compliant %}Compliant{% else %}Not compliant{% endif %} — {{ d.summary }} <a href="{{ d.docUrl }}" rel="noopener noreferrer">Docs</a></li>
+        {%- endfor %}
+      </ul>
+      {%- endif %}
+
+      {%- if pqMonitor.domains.email %}
+      <h2 id="domain-email">{{ pqMonitor.domains.email.title }}</h2>
+      <p>{{ pqMonitor.domains.email.description }}</p>
+      <h3>Mail Domain Security Policies</h3>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Provider</th>
+            <th scope="col">Primary MX</th>
+            <th scope="col">MTA-STS</th>
+            <th scope="col">DANE / TLSA</th>
+            <th scope="col">DMARC</th>
+          </tr>
+        </thead>
+        <tbody>
+          {%- for d in pqMonitor.domains.email.domains %}
+          <tr>
+            <th scope="row">{{ d.name }} (<code>{{ d.domain }}</code>)</th>
+            <td><code>{{ d.primaryMx }}</code></td>
+            <td>{% if d.mtaSts %}Yes{% else %}No{% endif %}</td>
+            <td>{% if d.daneTlsa %}Yes{% else %}No{% endif %}</td>
+            <td>{% if d.dmarc %}Yes{% else %}No{% endif %}</td>
+          </tr>
+          {%- endfor %}
+        </tbody>
+      </table>
+      <h3>Submission &amp; IMAPS PQ TLS (465 / 587 / 993)</h3>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Endpoint</th>
+            <th scope="col">Protocol</th>
+            <th scope="col">Negotiated Group</th>
+            <th scope="col">PQ KEX</th>
+          </tr>
+        </thead>
+        <tbody>
+          {%- for ep in pqMonitor.domains.email.endpoints %}
+          <tr>
+            <th scope="row">{{ ep.name }} (<code>{{ ep.host }}:{{ ep.port }}</code>)</th>
+            <td>{{ ep.protocol }}</td>
+            <td><code>{{ ep.selectedGroup }}</code></td>
+            <td>{% if ep.pqKexSupported %}PQ KEX{% else %}Classical{% endif %}</td>
+          </tr>
+          {%- endfor %}
+        </tbody>
+      </table>
+      <h3>End-to-End Email PQC Standards</h3>
+      <ul>
+        {%- for s in pqMonitor.domains.email.standards %}
+        <li><strong>{{ s.name }}</strong> [{{ s.verificationMethod }}]: {{ s.summary }} <a href="{{ s.docUrl }}" rel="noopener noreferrer">Docs</a></li>
         {%- endfor %}
       </ul>
       {%- endif %}

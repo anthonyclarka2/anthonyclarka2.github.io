@@ -37,3 +37,14 @@ permalink: /pq-monitor/index.html.md
 | {{ r.name }} | `{{ r.dot.selectedGroup }}` ({% if r.dot.pqKexSupported %}PQ KEX{% else %}Classical{% endif %}) | `{{ r.doh.selectedGroup }}` ({% if r.doh.pqKexSupported %}PQ KEX{% else %}Classical{% endif %}) |
 {%- endfor %}
 {%- endif %}
+
+{%- if pqMonitor.domains.email %}
+
+### {{ pqMonitor.domains.email.title }}
+
+| Endpoint | Protocol | Negotiated Group | PQ KEX |
+| --- | --- | --- | --- |
+{%- for ep in pqMonitor.domains.email.endpoints %}
+| {{ ep.name }} (`{{ ep.host }}:{{ ep.port }}`) | {{ ep.protocol }} | `{{ ep.selectedGroup }}` | {% if ep.pqKexSupported %}PQ KEX{% else %}Classical{% endif %} |
+{%- endfor %}
+{%- endif %}
