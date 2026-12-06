@@ -1,10 +1,9 @@
-# Publishes docs/ to GitHub Pages using GitHub's first-party Pages actions.
+# Builds src/ into _site/ with Eleventy and publishes _site/ to GitHub Pages.
 #
-# The site is plain static HTML with no build step and no dependencies, so
-# "building" here is just uploading docs/ verbatim. That is deliberate: the
-# publishing directory contains site files and nothing else, so there is no
-# filter step that could drift and quietly publish a file that was meant to
-# stay private.
+# All authoring files live outside _site/ (in src/, plans/, tests/, scripts/).
+# Eleventy writes only rendered outputs and explicit allowlisted passthrough
+# assets into _site/, and tests/site-build.test.js verifies the allowlist
+# before deployment.
 name: Deploy to GitHub Pages
 
 on:
@@ -28,20 +27,21 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # Pinned explicitly rather than trusting the runner image, so the tests
-      # that gate a deploy run on a known Node.
+      # Pinned explicitly rather than trusting the runner image, so the build
+      # and tests that gate a deploy run on a known Node.
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
+          cache: 'npm'
 
-      # The tests need no install step: they use node:test and node:assert
-      # from the standard library and the repository has no package.json.
-      #
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build site
+        run: npm run build
+
       # The glob is quoted so Node expands it, not the shell, and so the form is
-      # the same everywhere. Do not simplify this to a bare directory: `node
-      # --test tests/` scans the directory on Node 26 but tries to require() it
-      # as a module on Node 24, which fails the run. This form finds the same
-      # 162 tests on both.
+      # the same everywhere.
       - name: Run tests
         run: node --test "tests/**/*.test.js"
 
@@ -58,15 +58,22 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      # Deploy runs on a fresh runner and needs the publishing directory.
       - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'npm'
+      - name: Install dependencies
+        run: npm ci
+      - name: Build site
+        run: npm run build
       - uses: actions/configure-pages@v6
 
       # path is resolved relative to the workspace root, not the job's
       # working directory.
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: docs
+          path: _site
           # Standard.site verifies the publication via /.well-known/.
           include-hidden-files: true
 

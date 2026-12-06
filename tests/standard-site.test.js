@@ -5,8 +5,10 @@ const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { resolve } = require('node:path');
 
+const { SITE_DIR } = require('./helpers/site-dir');
+
 test('the homepage points to the publication URI served by the verification endpoint', () => {
-  const docs = resolve(__dirname, '../docs');
+  const docs = SITE_DIR;
   const endpoint = readFileSync(
     resolve(docs, '.well-known/site.standard.publication'),
     'utf8',

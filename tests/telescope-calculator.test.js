@@ -5,9 +5,11 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const CALC_HTML_PATH = path.resolve(__dirname, '../docs/telescope-calculator/index.html');
-const CALC_CSS_PATH = path.resolve(__dirname, '../docs/telescope-calculator/calc.css');
-const CALC_JS_PATH = path.resolve(__dirname, '../docs/telescope-calculator/calc.js');
+const { SITE_DIR } = require('./helpers/site-dir');
+
+const CALC_HTML_PATH = path.resolve(SITE_DIR, 'telescope-calculator/index.html');
+const CALC_CSS_PATH = path.resolve(SITE_DIR, 'telescope-calculator/calc.css');
+const CALC_JS_PATH = path.resolve(SITE_DIR, 'telescope-calculator/calc.js');
 
 test('telescope calculator index.html enforces strict CSP and zero inline styles or scripts', () => {
   const html = fs.readFileSync(CALC_HTML_PATH, 'utf8');
