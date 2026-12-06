@@ -1,0 +1,10 @@
+---
+permalink: /articles/index.html.md
+---
+# Technical Articles
+
+Technical articles by {{ site.author }}.
+
+{% for article in collections.articles | sortByOrder -%}
+- [{{ article.data.title }}]({{ site.url }}{{ article.data.basePath }}index.html.md) ({{ article.data.publishedAt.slice(0, 10) }}) — {{ article.data.description }}
+{% endfor -%}

@@ -6,6 +6,8 @@ toolJs: calc.js
 skipTarget: results
 skipLabel: Skip to results
 eleventyComputed:
+  standardSiteEligible: "{{ tools.telescopeCalculator.standardSiteEligible }}"
+  standardSiteRkey: "{{ tools.telescopeCalculator.standardSiteRkey }}"
   pageTitle: "{{ tools.telescopeCalculator.pageTitle }}"
   pageDescription: "{{ tools.telescopeCalculator.description }}"
 ---

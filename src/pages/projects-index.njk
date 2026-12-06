@@ -1,0 +1,42 @@
+---
+layout: layouts/base-visual.njk
+permalink: /projects/index.html
+isSubpage: true
+assetPrefix: ".."
+plainHref: ./accessible.html
+plainLabel: Plain Accessible Page
+footerText: "Static HTML · Zero trackers · Auto light/dark"
+footerLinkHref: ./accessible.html
+footerLinkLabel: "Low-vision & screen-reader plain page"
+pageTitle: "Open Source Projects — jarvisclark.com"
+pageDescription: "Public open source projects by Anthony Clark."
+includeSprite: true
+---
+    <main id="main-content" class="content-stack">
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="../">Home</a>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">Projects</span>
+      </nav>
+
+      <section class="win" aria-labelledby="projects-heading">
+        <h2 id="projects-heading" class="win-tab tab-sage">Open Source Projects</h2>
+        <div class="win-card">
+          <h1 class="content-title">Open Source Projects</h1>
+          <div class="rb-rule" aria-hidden="true"></div>
+          <ul class="row-list">
+            {%- for project in collections.projects | sortByOrder %}
+            <li>
+              <a class="row-link" href="{{ project.data.basePath | replace('/projects/', './') }}">
+                <span class="row-left">
+                  <svg class="ic {{ project.data.color }}" width="22" height="22" aria-hidden="true"><use href="{{ project.data.icon }}"/></svg>
+                  <span><span class="row-title">{{ project.data.title }}</span> <span class="row-sub">— {{ project.data.description }}</span></span>
+                </span>
+                <span class="row-tag">{{ project.data.shortTag }}</span>
+              </a>
+            </li>
+            {%- endfor %}
+          </ul>
+        </div>
+      </section>
+    </main>

@@ -1,0 +1,15 @@
+{
+  "uri": "at://did:plc:lp2lwdajhchgtga2hcrros26/site.standard.publication/3n3wlm72pb42n",
+  "url": "https://www.jarvisclark.com",
+  "name": "jarvisclark.com",
+  "description": "Personal site of Anthony Clark — Sysadmin and DevOps engineer in Hampshire, UK. Technical articles, open source projects, documentation, and interactive tools.",
+  "icon": "src/standard-site/publication-icon.png",
+  "defaultCoverImage": "src/standard-site/default-cover.png",
+  "basicTheme": {
+    "$type": "site.standard.theme.basic",
+    "background": { "$type": "site.standard.theme.color#rgb", "r": 252, "g": 250, "b": 245 },
+    "foreground": { "$type": "site.standard.theme.color#rgb", "r": 34, "g": 31, "b": 26 },
+    "accent": { "$type": "site.standard.theme.color#rgb", "r": 11, "g": 74, "b": 140 },
+    "accentForeground": { "$type": "site.standard.theme.color#rgb", "r": 255, "g": 255, "b": 255 }
+  }
+}

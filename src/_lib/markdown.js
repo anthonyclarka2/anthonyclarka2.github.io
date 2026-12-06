@@ -1,5 +1,8 @@
 'use strict';
 
+const fs = require('node:fs');
+const { stripFrontmatter } = require('./paths.js');
+
 /**
  * Resolve a site-relative link (such as "./telescope-calculator/") against the
  * canonical site origin while leaving absolute https:// or mailto: links intact.
@@ -15,10 +18,22 @@ function resolveSiteUrl(siteUrl, href) {
 }
 
 /**
+ * Normalize project items whether sourced from Eleventy collections or plain objects.
+ */
+function normalizeProjects(projects) {
+  return (projects || [])
+    .map((entry) => (entry && entry.data ? entry.data : entry))
+    .filter((entry) => entry && entry.draft !== true)
+    .slice()
+    .sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
+}
+
+/**
  * Render the landing page into clean, deterministic Markdown so agents can
  * read the exact same profile, tools, projects, and contacts without HTML chrome.
  */
-function renderLandingMarkdown(landing, site) {
+function renderLandingMarkdown(landing, site, projects) {
+  const projectList = normalizeProjects(projects && projects.length ? projects : landing.projects);
   const lines = [
     `# ${landing.about.name}`,
     '',
@@ -34,14 +49,67 @@ function renderLandingMarkdown(landing, site) {
   }
 
   lines.push('', '## Public Open Source Projects', '');
-  for (const project of landing.projects || []) {
-    lines.push(`- [${project.name}](${project.href}) (${project.language}) — ${project.description}`);
+  for (const project of projectList) {
+    const href = project.repoUrl || project.href;
+    const name = project.title || project.name;
+    lines.push(`- [${name}](${href}) (${project.language}) — ${project.description}`);
   }
 
   lines.push('', '## Contact', '');
   for (const contact of landing.contacts || []) {
     const detail = contact.sub ? `${contact.label} ${contact.sub}` : contact.label;
     lines.push(`- [${detail}](${contact.href})`);
+  }
+
+  return `${lines.join('\n')}\n`;
+}
+
+/**
+ * Render the /projects/index.html.md index page.
+ */
+function renderProjectsIndexMarkdown(projects, site) {
+  const list = normalizeProjects(projects);
+  const lines = [
+    '# Open Source Projects',
+    '',
+    `Public open source projects by ${site.author}.`,
+    '',
+  ];
+  for (const project of list) {
+    const pageUrl = resolveSiteUrl(site.url, `${project.basePath}index.html.md`);
+    lines.push(`- [${project.title}](${pageUrl}) (${project.language}) — ${project.description} ([repo](${project.repoUrl}))`);
+  }
+  return `${lines.join('\n')}\n`;
+}
+
+/**
+ * Render a multi-output Markdown file (project, doc, or article) from its raw
+ * source file while keeping frontmatter out of the published Markdown mirror.
+ */
+function renderMultiOutputMarkdown(item, site, options) {
+  const data = item.data || {};
+  const raw = fs.readFileSync(item.page.inputPath, 'utf8');
+  let body = stripFrontmatter(raw).trim();
+  if (options && typeof options.transformBody === 'function') {
+    body = options.transformBody(body);
+  }
+
+  const lines = [`# ${data.title}`, ''];
+  if (data.description) {
+    lines.push(`> ${data.description}`, '');
+  }
+  if (data.contentType === 'project' && data.repoUrl) {
+    lines.push(`Repository: [${data.repoUrl}](${data.repoUrl})`, '');
+  }
+  if (data.contentType === 'article' && data.publishedAt) {
+    lines.push(`Published: ${String(data.publishedAt).slice(0, 10)}`, '');
+  }
+  if (data.contentType === 'doc' && data.docProjectTitle) {
+    lines.push(`Section: ${data.docProjectTitle}`, '');
+  }
+  lines.push(body);
+  if (site && site.url && data.basePath) {
+    lines.push('', `Canonical HTML: ${resolveSiteUrl(site.url, data.basePath)}`);
   }
 
   return `${lines.join('\n')}\n`;
@@ -109,25 +177,40 @@ function renderToolMarkdown(tool, site) {
 }
 
 /**
- * Render the root /llms.txt index following llmstxt.org conventions, pointing
- * directly to each page's /index.html.md companion.
+ * Render the root /llms.txt index following llmstxt.org conventions. Accepts
+ * either a flat array of entries (placed under "## Pages") or structured
+ * sections [{ heading, entries }].
  */
-function renderLlmsTxt(site, entries) {
+function renderLlmsTxt(site, sectionsOrEntries) {
   const lines = [
     `# ${site.domain}`,
     '',
     `> Personal site of ${site.author} (${site.location}). Static HTML with zero trackers, strict CSP, zero-JS accessible companions, and clean Markdown mirrors.`,
     '',
-    '## Pages',
-    '',
   ];
 
-  for (const entry of entries) {
-    const url = resolveSiteUrl(site.url, entry.path);
-    lines.push(`- [${entry.title}](${url}): ${entry.description}`);
+  const isSectioned =
+    Array.isArray(sectionsOrEntries) &&
+    sectionsOrEntries.length > 0 &&
+    Array.isArray(sectionsOrEntries[0].entries);
+
+  const sections = isSectioned
+    ? sectionsOrEntries
+    : [{ heading: 'Pages', entries: sectionsOrEntries || [] }];
+
+  for (const section of sections) {
+    if (!section.entries || section.entries.length === 0) {
+      continue;
+    }
+    lines.push(`## ${section.heading}`, '');
+    for (const entry of section.entries) {
+      const url = resolveSiteUrl(site.url, entry.path);
+      lines.push(`- [${entry.title}](${url}): ${entry.description}`);
+    }
+    lines.push('');
   }
 
-  return `${lines.join('\n')}\n`;
+  return `${lines.join('\n').trimEnd()}\n`;
 }
 
 /**
@@ -142,7 +225,10 @@ function renderLlmsFullTxt(site, sections) {
 
 module.exports = {
   resolveSiteUrl,
+  normalizeProjects,
   renderLandingMarkdown,
+  renderProjectsIndexMarkdown,
+  renderMultiOutputMarkdown,
   renderToolMarkdown,
   renderLlmsTxt,
   renderLlmsFullTxt,

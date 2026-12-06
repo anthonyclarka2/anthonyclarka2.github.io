@@ -1,0 +1,40 @@
+---
+layout: layouts/base-visual.njk
+permalink: /articles/index.html
+isSubpage: true
+assetPrefix: ".."
+plainHref: ./accessible.html
+plainLabel: Plain Accessible Page
+footerText: "Static HTML · Zero trackers · Auto light/dark"
+footerLinkHref: ./accessible.html
+footerLinkLabel: "Low-vision & screen-reader plain page"
+pageTitle: "Technical Articles — jarvisclark.com"
+pageDescription: "Technical articles by Anthony Clark."
+---
+    <main id="main-content" class="content-stack">
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="../">Home</a>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">Articles</span>
+      </nav>
+
+      <section class="win" aria-labelledby="articles-heading">
+        <h2 id="articles-heading" class="win-tab tab-apricot">Technical Articles</h2>
+        <div class="win-card">
+          <h1 class="content-title">Technical Articles</h1>
+          <div class="rb-rule" aria-hidden="true"></div>
+          <ul class="row-list">
+            {%- for article in collections.articles | sortByOrder %}
+            <li>
+              <a class="row-link" href="{{ article.data.basePath | replace('/articles/', './') }}">
+                <span class="row-left">
+                  <span><span class="row-title">{{ article.data.title }}</span> <span class="row-sub">— {{ article.data.description }}</span></span>
+                </span>
+                <span class="row-tag">{{ article.data.publishedAt.slice(0, 10) }}</span>
+              </a>
+            </li>
+            {%- endfor %}
+          </ul>
+        </div>
+      </section>
+    </main>

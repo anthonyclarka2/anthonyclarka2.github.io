@@ -11,6 +11,12 @@ plainNav:
     label: Tools
   - href: "#open-source"
     label: Open Source
+  - href: "./projects/accessible.html"
+    label: Project Pages
+  - href: "./docs/site/accessible.html"
+    label: Site Docs
+  - href: "./articles/accessible.html"
+    label: Articles
   - href: "#contact"
     label: Contact
 eleventyComputed:
@@ -28,16 +34,18 @@ eleventyComputed:
         <li>
           <a href="{{ tool.href }}">{{ tool.title }}</a>
           — {{ tool.description }}
+          (<a href="./telescope-calculator/accessible.html">Accessible overview</a>)
         </li>
         {%- endfor %}
       </ul>
 
       <h2 id="open-source">Public Open Source Projects</h2>
       <ul>
-        {%- for project in landing.projects %}
+        {%- for project in collections.projects | sortByOrder %}
         <li>
-          <a href="{{ project.href }}" rel="noopener noreferrer">{{ project.name }} ({{ project.language }})</a>
-          — {{ project.description }}
+          <a href="{{ project.data.repoUrl }}" rel="noopener noreferrer">{{ project.data.title }} ({{ project.data.language }})</a>
+          — {{ project.data.description }}
+          (<a href=".{{ project.data.basePath }}accessible.html">Project page</a>)
         </li>
         {%- endfor %}
       </ul>

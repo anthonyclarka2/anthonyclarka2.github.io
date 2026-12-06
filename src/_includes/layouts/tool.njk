@@ -11,6 +11,9 @@
   <title>{{ pageTitle or title }}</title>
   <meta name="description" content="{{ pageDescription or description }}">
   <script src="../assets/theme.js"></script>
+  {%- if standardSiteEligible and standardSiteRkey %}
+  <link rel="site.standard.document" href="at://did:plc:lp2lwdajhchgtga2hcrros26/site.standard.document/{{ standardSiteRkey }}">
+  {%- endif %}
   <link rel="alternate" type="text/markdown" href="./index.html.md">
   <link rel="stylesheet" href="../assets/site.css">
   {%- if toolCss %}

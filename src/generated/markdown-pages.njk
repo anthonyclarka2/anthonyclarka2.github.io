@@ -1,0 +1,8 @@
+---
+pagination:
+  data: collections.multiOutputPages
+  size: 1
+  alias: item
+permalink: "{{ item.data.basePath }}index.html.md"
+---
+{{ multiOutputMarkdown(item, site) | safe }}
