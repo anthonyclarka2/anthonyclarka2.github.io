@@ -26,3 +26,14 @@ permalink: /pq-monitor/index.html.md
 | {{ t.name }} (`{{ t.host }}`) | {{ t.tlsVersion }} | `{{ t.selectedGroup }}` | {% if t.pqKexSupported %}Protected{% else %}Classical{% endif %} | {{ t.certIssuer }} |
 {%- endfor %}
 {%- endif %}
+
+{%- if pqMonitor.domains.dns %}
+
+### {{ pqMonitor.domains.dns.title }}
+
+| Resolver | DoT (853) | DoH (443) |
+| --- | --- | --- |
+{%- for r in pqMonitor.domains.dns.resolvers %}
+| {{ r.name }} | `{{ r.dot.selectedGroup }}` ({% if r.dot.pqKexSupported %}PQ KEX{% else %}Classical{% endif %}) | `{{ r.doh.selectedGroup }}` ({% if r.doh.pqKexSupported %}PQ KEX{% else %}Classical{% endif %}) |
+{%- endfor %}
+{%- endif %}
