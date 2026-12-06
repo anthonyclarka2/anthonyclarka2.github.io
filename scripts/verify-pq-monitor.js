@@ -7,6 +7,7 @@ const { runWithConcurrency, fetchPolite, semanticEqual } = require('./pq-probes/
 const { probeSshHost, fetchHomebrewOpenSsh, reconcileGitStatus } = require('./pq-probes/ssh-kex.js');
 const { probeTlsEndpoint, inspectTlsCertificate, reconcileTlsStatus } = require('./pq-probes/tls-kex.js');
 const { probeDnsResolver, reconcileDnsStatus } = require('./pq-probes/dns-probe.js');
+const { probeEmailDomainPolicy, probeMailEndpoint, reconcileEmailStatus } = require('./pq-probes/email-probe.js');
 
 const DATA_DIR = path.resolve(__dirname, '../src/_data/pq-monitor');
 const VALIDATOR_CACHE_PATH = path.resolve(__dirname, '../.cache/pq-http-validators.json');
@@ -219,10 +220,70 @@ async function verifyDnsDomain(manifest, validators) {
   };
 }
 
+async function verifyEmailDomain(manifest, validators) {
+  const domainResults = await runWithConcurrency(
+    manifest.domains || [],
+    (d) => probeEmailDomainPolicy(d),
+    { maxConcurrency: 2, minDelayMs: 600, getHost: (d) => d.domain }
+  );
+  const endpointResults = await runWithConcurrency(
+    manifest.endpoints || [],
+    (ep) => probeMailEndpoint(ep),
+    { maxConcurrency: 2, minDelayMs: 600, getHost: (ep) => ep.host }
+  );
+
+  const domainMap = new Map(domainResults.map((r) => [r.id, r]));
+  const endpointMap = new Map(endpointResults.map((r) => [r.id, r]));
+
+  const urls = [
+    ...(manifest.domains || []).filter((d) => !d.skipLinkCheck && d.docUrl).map((d) => d.docUrl),
+    ...(manifest.standards || []).filter((s) => !s.skipLinkCheck && s.docUrl).map((s) => s.docUrl),
+  ];
+  const linkResults = await checkUrlsPolitely(urls, validators);
+
+  let epSuccesses = 0;
+  let probeFailures = 0;
+  for (const r of endpointResults) {
+    if (r.ok) {
+      epSuccesses += 1;
+      process.stdout.write(`[email] MAIL OK: ${r.host}:${r.port} (${r.tlsVersion}, group=${r.selectedGroup}, pq=${r.pqKexSupported})\n`);
+    } else {
+      probeFailures += 1;
+      process.stderr.write(`[email] MAIL WARN (preserving last-known-good): ${r.host}:${r.port}: ${r.error}\n`);
+    }
+  }
+  for (const d of domainResults) {
+    if (d.ok) {
+      process.stdout.write(`[email] DNS OK: ${d.id} (mx=${d.primaryMx || 'none'}, mta-sts=${d.mtaStsEnabled}, dane=${d.daneSupported}, dmarc=${d.dmarcEnforced})\n`);
+    } else {
+      probeFailures += 1;
+      process.stderr.write(`[email] DNS WARN: ${d.id}\n`);
+    }
+  }
+
+  let docFailures = 0;
+  for (const l of linkResults) {
+    if (l.ok) {
+      process.stdout.write(`[email] DOC OK (${l.status}${l.notModified ? ' cached' : ''}): ${l.url}\n`);
+    } else {
+      docFailures += 1;
+      process.stderr.write(`[email] DOC WARN: ${l.url} (${l.status || l.error})\n`);
+    }
+  }
+
+  return {
+    next: reconcileEmailStatus(manifest, domainMap, endpointMap),
+    allLiveProbesFailed: (manifest.endpoints || []).length > 0 && epSuccesses === 0,
+    probeFailures,
+    docFailures,
+  };
+}
+
 const DOMAIN_VERIFIERS = {
   git: verifyGitDomain,
   tls: verifyTlsDomain,
   dns: verifyDnsDomain,
+  email: verifyEmailDomain,
 };
 
 function parseArgs(argv) {

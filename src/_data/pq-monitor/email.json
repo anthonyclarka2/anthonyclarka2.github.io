@@ -1,0 +1,194 @@
+{
+  "schemaVersion": 1,
+  "domain": "email",
+  "title": "Email",
+  "description": "Checks email transport security policies (MX, MTA-STS, DANE/TLSA, DMARC) via DoH, probes SMTPS/STARTTLS/IMAPS (ports 465/587/993) for PQ key exchange, and tracks OpenPGP RFC 9980 & S/MIME PQC. Note: outbound TCP port 25 is blocked on GitHub-hosted runners and is never probed here.",
+  "lastChanged": "2026-12-06",
+  "domains": [
+    {
+      "id": "gmail",
+      "name": "Gmail",
+      "domain": "gmail.com",
+      "verificationMethod": "live-probe",
+      "primaryMx": "gmail-smtp-in.l.google.com",
+      "mtaSts": true,
+      "daneTlsa": false,
+      "dmarc": true,
+      "docUrl": "https://workspace.google.com/security/"
+    },
+    {
+      "id": "fastmail",
+      "name": "Fastmail",
+      "domain": "fastmail.com",
+      "verificationMethod": "live-probe",
+      "primaryMx": "in1-smtp.messagingengine.com",
+      "mtaSts": true,
+      "daneTlsa": false,
+      "dmarc": true,
+      "docUrl": "https://www.fastmail.help/hc/en-us/articles/360058753834-Transport-layer-security-and-MTA-STS"
+    },
+    {
+      "id": "proton",
+      "name": "Proton Mail",
+      "domain": "proton.me",
+      "verificationMethod": "live-probe",
+      "primaryMx": "mail.protonmail.ch",
+      "mtaSts": true,
+      "daneTlsa": true,
+      "dmarc": true,
+      "docUrl": "https://proton.me/blog/post-quantum-encryption"
+    },
+    {
+      "id": "icloud",
+      "name": "iCloud Mail",
+      "domain": "icloud.com",
+      "verificationMethod": "live-probe",
+      "primaryMx": "mx01.mail.icloud.com",
+      "mtaSts": false,
+      "daneTlsa": false,
+      "dmarc": true,
+      "docUrl": "https://support.apple.com/en-us/102579"
+    },
+    {
+      "id": "mailbox",
+      "name": "mailbox.org",
+      "domain": "mailbox.org",
+      "verificationMethod": "live-probe",
+      "primaryMx": "mx1.mailbox.org",
+      "mtaSts": true,
+      "daneTlsa": true,
+      "dmarc": true,
+      "docUrl": "https://mailbox.org/en/"
+    },
+    {
+      "id": "jarvisclark",
+      "name": "jarvisclark.com",
+      "domain": "jarvisclark.com",
+      "verificationMethod": "live-probe",
+      "primaryMx": "in1-smtp.messagingengine.com",
+      "mtaSts": false,
+      "daneTlsa": false,
+      "dmarc": false,
+      "docUrl": "https://developers.cloudflare.com/email-routing/"
+    }
+  ],
+  "endpoints": [
+    {
+      "id": "gmail-smtps",
+      "name": "Gmail SMTPS",
+      "host": "smtp.gmail.com",
+      "port": 465,
+      "protocol": "SMTPS",
+      "verificationMethod": "live-probe",
+      "tlsVersion": "TLS 1.3",
+      "selectedGroup": "X25519MLKEM768",
+      "pqKexSupported": true
+    },
+    {
+      "id": "gmail-starttls",
+      "name": "Gmail Submission",
+      "host": "smtp.gmail.com",
+      "port": 587,
+      "protocol": "SMTP STARTTLS",
+      "verificationMethod": "live-probe",
+      "tlsVersion": "TLS 1.3",
+      "selectedGroup": "X25519MLKEM768",
+      "pqKexSupported": true
+    },
+    {
+      "id": "gmail-imaps",
+      "name": "Gmail IMAPS",
+      "host": "imap.gmail.com",
+      "port": 993,
+      "protocol": "IMAPS",
+      "verificationMethod": "live-probe",
+      "tlsVersion": "TLS 1.3",
+      "selectedGroup": "X25519MLKEM768",
+      "pqKexSupported": true
+    },
+    {
+      "id": "fastmail-smtps",
+      "name": "Fastmail SMTPS",
+      "host": "smtp.fastmail.com",
+      "port": 465,
+      "protocol": "SMTPS",
+      "verificationMethod": "live-probe",
+      "tlsVersion": "TLS 1.3",
+      "selectedGroup": "X25519MLKEM768",
+      "pqKexSupported": true
+    },
+    {
+      "id": "fastmail-imaps",
+      "name": "Fastmail IMAPS",
+      "host": "imap.fastmail.com",
+      "port": 993,
+      "protocol": "IMAPS",
+      "verificationMethod": "live-probe",
+      "tlsVersion": "TLS 1.3",
+      "selectedGroup": "X25519MLKEM768",
+      "pqKexSupported": true
+    },
+    {
+      "id": "icloud-starttls",
+      "name": "iCloud Submission",
+      "host": "smtp.mail.me.com",
+      "port": 587,
+      "protocol": "SMTP STARTTLS",
+      "verificationMethod": "live-probe",
+      "tlsVersion": "TLS 1.3",
+      "selectedGroup": "x25519",
+      "pqKexSupported": false
+    },
+    {
+      "id": "icloud-imaps",
+      "name": "iCloud IMAPS",
+      "host": "imap.mail.me.com",
+      "port": 993,
+      "protocol": "IMAPS",
+      "verificationMethod": "live-probe",
+      "tlsVersion": "TLS 1.3",
+      "selectedGroup": "x25519",
+      "pqKexSupported": false
+    },
+    {
+      "id": "mailbox-smtps",
+      "name": "mailbox.org SMTPS",
+      "host": "smtp.mailbox.org",
+      "port": 465,
+      "protocol": "SMTPS",
+      "verificationMethod": "live-probe",
+      "tlsVersion": "TLS 1.3",
+      "selectedGroup": "X25519MLKEM768",
+      "pqKexSupported": true
+    },
+    {
+      "id": "mailbox-imaps",
+      "name": "mailbox.org IMAPS",
+      "host": "imap.mailbox.org",
+      "port": 993,
+      "protocol": "IMAPS",
+      "verificationMethod": "live-probe",
+      "tlsVersion": "TLS 1.3",
+      "selectedGroup": "x25519",
+      "pqKexSupported": false
+    }
+  ],
+  "standards": [
+    {
+      "id": "openpgp-rfc9980",
+      "name": "OpenPGP PQC (IETF RFC 9980)",
+      "verificationMethod": "spec-and-release",
+      "compliant": false,
+      "summary": "RFC 9980 standardizes ML-KEM and ML-DSA for OpenPGP v6; mainstream mail clients (Thunderbird, Apple Mail, GPGMail) and webmail providers remain largely classical.",
+      "docUrl": "https://datatracker.ietf.org/doc/rfc9980/"
+    },
+    {
+      "id": "smime-rfc9629",
+      "name": "S/MIME KEMRecipientInfo (IETF RFC 9629)",
+      "verificationMethod": "spec-and-release",
+      "compliant": false,
+      "summary": "RFC 9629 defines KEMRecipientInfo for CMS/S/MIME; enterprise S/MIME CAs and mail user agents are not yet shipping ML-KEM/ML-DSA certificates.",
+      "docUrl": "https://datatracker.ietf.org/doc/rfc9629/"
+    }
+  ]
+}

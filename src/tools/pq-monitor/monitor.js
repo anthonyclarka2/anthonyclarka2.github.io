@@ -409,8 +409,95 @@
     `;
   }
 
+  function renderEmailDomain() {
+    const mount = $('domain-mount-email');
+    const email = data.domains.email;
+    if (!mount || !email) return;
+    const endpoints = email.endpoints || [];
+    const pqCount = endpoints.filter((ep) => ep.pqKexSupported).length;
+
+    const domainRows = (email.domains || []).map((d) => `<tr>
+  <th scope="row">${escapeHtml(d.name)} (<code>${escapeHtml(d.domain)}</code>) <span class="method-badge">${escapeHtml(d.verificationMethod)}</span></th>
+  <td><code>${escapeHtml(d.primaryMx || '—')}</code></td>
+  <td>${statusPill(d.mtaSts, 'Yes', 'No')}</td>
+  <td>${statusPill(d.daneTlsa, 'Yes', 'No')}</td>
+  <td>${statusPill(d.dmarc, 'Yes', 'No')}</td>
+</tr>`).join('');
+
+    const epRows = endpoints.map((ep) => `<tr>
+  <th scope="row">${escapeHtml(ep.name)} <span class="method-badge">${escapeHtml(ep.verificationMethod)}</span></th>
+  <td><code>${escapeHtml(ep.host)}:${ep.port}</code> (${escapeHtml(ep.protocol)})</td>
+  <td>${escapeHtml(ep.tlsVersion)} · <code>${escapeHtml(ep.selectedGroup)}</code></td>
+  <td>${statusPill(ep.pqKexSupported, 'PQ KEX', 'Classical')}</td>
+</tr>`).join('');
+
+    const stdRows = (email.standards || []).map((s) => `<tr>
+  <th scope="row">${escapeHtml(s.name)} <span class="method-badge">${escapeHtml(s.verificationMethod)}</span></th>
+  <td>${statusPill(s.compliant, 'Compliant', 'Not compliant')}</td>
+  <td>${escapeHtml(s.summary)} <a href="${escapeHtml(s.docUrl)}" target="_blank" rel="noopener noreferrer">Docs ↗</a></td>
+</tr>`).join('');
+
+    mount.innerHTML = `
+      <div class="chain-strip">
+        <div class="chain-card"><div><div class="chain-label">Mail Endpoints with PQ KEX</div><div class="chain-sub">SMTPS / STARTTLS / IMAPS</div></div><span class="status-pill is-compliant">${pqCount} / ${endpoints.length}</span></div>
+        <div class="chain-card"><div><div class="chain-label">E2E Email PQC</div><div class="chain-sub">OpenPGP RFC 9980 &amp; S/MIME</div></div>${statusPill(false, 'Supported', 'Classical')}</div>
+        <div class="chain-card"><div><div class="chain-label">Port 25 Policy</div><div class="chain-sub">Blocked on GitHub runners</div></div><span class="method-badge">465/587/993 only</span></div>
+      </div>
+      <section class="section-card" aria-labelledby="email-ep-heading">
+        <h2 id="email-ep-heading">Submission &amp; IMAPS PQ TLS (Ports 465 / 587 / 993)</h2>
+        <p>${escapeHtml(email.description)}</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Endpoint</th>
+                <th scope="col">Host &amp; Port</th>
+                <th scope="col">Negotiated Group</th>
+                <th scope="col">PQ Transport</th>
+              </tr>
+            </thead>
+            <tbody>${epRows}</tbody>
+          </table>
+        </div>
+      </section>
+      <section class="section-card" aria-labelledby="email-dns-heading">
+        <h2 id="email-dns-heading">Mail Domain Transport Policies (DoH)</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Provider</th>
+                <th scope="col">Primary MX</th>
+                <th scope="col">MTA-STS</th>
+                <th scope="col">DANE / TLSA</th>
+                <th scope="col">DMARC</th>
+              </tr>
+            </thead>
+            <tbody>${domainRows}</tbody>
+          </table>
+        </div>
+      </section>
+      <section class="section-card" aria-labelledby="email-std-heading">
+        <h2 id="email-std-heading">OpenPGP &amp; S/MIME PQC Standards</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Standard</th>
+                <th scope="col">Status</th>
+                <th scope="col">Details</th>
+              </tr>
+            </thead>
+            <tbody>${stdRows}</tbody>
+          </table>
+        </div>
+      </section>
+    `;
+  }
+
   bindEvents();
   renderGitDomain();
   renderTlsDomain();
   renderDnsDomain();
+  renderEmailDomain();
 })();
