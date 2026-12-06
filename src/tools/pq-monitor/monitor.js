@@ -1,0 +1,314 @@
+/**
+ * DOM controller for the unified Post-Quantum Cryptography Monitor (/pq-monitor/).
+ * Reads exclusively from build-compiled window.PqMonitorData (zero runtime fetches).
+ */
+(function () {
+  'use strict';
+
+  const data = window.PqMonitorData || { domains: {} };
+  const { stepHost, parseLocalAudit, resolveViewState } = window.PqGitModel;
+  const { renderSvg } = window.PqGitDiagram;
+  const { renderAccessibleFlow, formatHostAnnouncement, escapeHtml } = window.PqGitAccessible;
+
+  const $ = (id) => document.getElementById(id);
+
+  const gitManifest = data.domains.git;
+  let currentHostId = gitManifest ? gitManifest.hosts[0].id : null;
+  let selectedNodeId = 'yubikey-storage';
+  let localOverlay = null;
+
+  function announce(message) {
+    const el = $('live-announcer');
+    if (el && message) {
+      el.textContent = message;
+    }
+  }
+
+  function statusPill(compliant, trueText, falseText) {
+    const ok = Boolean(compliant);
+    const cls = ok ? 'status-pill is-compliant' : 'status-pill is-noncompliant';
+    const sym = ok ? '✓' : '✕';
+    const label = ok ? trueText : falseText;
+    return `<span class="${cls}"><span aria-hidden="true">${sym}</span> ${escapeHtml(label)}</span>`;
+  }
+
+  function methodBadge(method) {
+    if (!method) return '';
+    const label = method === 'live-probe' ? 'live-probe' : 'spec-and-release';
+    return `<span class="method-badge">${escapeHtml(label)}</span>`;
+  }
+
+  function renderHostControls(view) {
+    const pillsEl = $('host-pills');
+    const selectEl = $('host-select');
+    if (pillsEl) {
+      pillsEl.innerHTML = view.hosts
+        .map((h) => {
+          const active = h.id === view.host.id ? 'true' : 'false';
+          return `<button type="button" class="host-pill" data-host-id="${escapeHtml(h.id)}" aria-pressed="${active}">${escapeHtml(h.name)}</button>`;
+        })
+        .join('');
+    }
+    if (selectEl) {
+      selectEl.innerHTML = view.hosts
+        .map((h) => `<option value="${escapeHtml(h.id)}"${h.id === view.host.id ? ' selected' : ''}>${escapeHtml(h.name)}</option>`)
+        .join('');
+    }
+  }
+
+  function renderChainSummary(view) {
+    const el = $('chain-summary');
+    if (!el) return;
+    const c = view.chains;
+    el.innerHTML = [
+      `<div class="chain-card"><div><div class="chain-label">Commit Signing Chain</div><div class="chain-sub">YubiKey → gpg-agent → ${escapeHtml(view.host.name)}</div></div>${statusPill(c.commitSigningReady, 'Ready', 'Blocked')}</div>`,
+      `<div class="chain-card"><div><div class="chain-label">git+ssh Auth Chain</div><div class="chain-sub">OpenSSH client → ${escapeHtml(view.host.name)}</div></div>${statusPill(c.sshAuthReady, 'Ready', 'Blocked')}</div>`,
+      `<div class="chain-card"><div><div class="chain-label">SSH Transport KEX</div><div class="chain-sub">Hybrid ML-KEM in transit</div></div>${statusPill(c.transportKexReady, 'Protected', 'Classical')}</div>`,
+    ].join('');
+  }
+
+  function renderInspector(view) {
+    const el = $('detail-inspector');
+    if (!el) return;
+    const node = view.selectedNode;
+    const algs = node.keyAlgorithms || node.algorithms || [];
+    const kexAlgs = node.kex && node.kex.algorithms ? node.kex.algorithms : [];
+    const caveats = Array.isArray(node.caveats) ? node.caveats : [];
+
+    const kexBadge = node.kex && node.kex.supported
+      ? `<span class="status-pill is-kex"><span aria-hidden="true">✓</span> ${escapeHtml(node.kex.label)}</span>`
+      : '';
+
+    const localNote = node.localStatus
+      ? `<p><strong>Local Mac audit:</strong> ${escapeHtml(node.localStatus)}</p>`
+      : '';
+
+    const algsHtml = algs.length
+      ? `<p><strong>Key / signature algorithms:</strong> <code>${escapeHtml(algs.join(', '))}</code></p>`
+      : '';
+
+    const kexHtml = kexAlgs.length
+      ? `<p><strong>SSH KEX algorithms:</strong> <code>${escapeHtml(kexAlgs.join(', '))}</code></p>`
+      : '';
+
+    const caveatsHtml = caveats.length
+      ? `<ul class="inspector-list">${caveats.map((c) => `<li>${escapeHtml(c)}</li>`).join('')}</ul>`
+      : '';
+
+    const secondaryBtn = node.secondaryDocUrl
+      ? `<a class="btn" href="${escapeHtml(node.secondaryDocUrl)}" target="_blank" rel="noopener noreferrer">Additional specification / docs <span aria-hidden="true">↗</span></a>`
+      : '';
+
+    el.innerHTML = `
+      <div class="inspector-head">
+        <div>
+          <h2>${escapeHtml(node.title)}</h2>
+          <p class="inspector-sub">${escapeHtml(node.subtitle || '')}</p>
+        </div>
+        <div class="inspector-badges">
+          ${methodBadge(node.verificationMethod)}
+          ${statusPill(node.compliant, 'Compliant', 'Not compliant')}
+          ${kexBadge}
+        </div>
+      </div>
+      <p>${escapeHtml(node.summary)}</p>
+      ${localNote}
+      ${algsHtml}
+      ${kexHtml}
+      ${caveatsHtml}
+      <div class="inspector-actions">
+        <a class="btn btn-primary" href="${escapeHtml(node.docUrl)}" target="_blank" rel="noopener noreferrer">
+          Open official documentation <span aria-hidden="true">↗</span>
+        </a>
+        ${secondaryBtn}
+      </div>
+    `;
+  }
+
+  function renderMatrix(view) {
+    const body = $('matrix-body');
+    if (!body) return;
+    body.innerHTML = view.hosts
+      .map((h) => {
+        const active = h.id === view.host.id ? ' class="is-active-host"' : '';
+        const kexCell = h.kex && h.kex.supported
+          ? `<span class="status-pill is-kex"><span aria-hidden="true">✓</span> ${escapeHtml(h.kex.label)}</span>`
+          : statusPill(false, 'Supported', 'Classical');
+        return `<tr${active}>
+  <th scope="row">
+    <button type="button" class="row-select-btn" data-host-id="${escapeHtml(h.id)}">${escapeHtml(h.name)}</button>
+  </th>
+  <td>
+    ${statusPill(h.commitVerify.compliant, 'Compliant', 'Not compliant')}
+    <a href="${escapeHtml(h.commitVerify.docUrl)}" target="_blank" rel="noopener noreferrer">Docs ↗</a>
+  </td>
+  <td>
+    ${statusPill(h.sshAuth.compliant, 'Compliant', 'Not compliant')}
+    <a href="${escapeHtml(h.sshAuth.docUrl)}" target="_blank" rel="noopener noreferrer">Docs ↗</a>
+  </td>
+  <td>${kexCell}</td>
+</tr>`;
+      })
+      .join('');
+  }
+
+  function renderGitDomain(announcement) {
+    if (!gitManifest) return;
+    const view = resolveViewState(gitManifest, {
+      hostId: currentHostId,
+      selectedNodeId,
+      localOverlay,
+    });
+    currentHostId = view.host.id;
+    selectedNodeId = view.selectedNodeId;
+
+    renderHostControls(view);
+    const diagMount = $('diagram-mount');
+    if (diagMount) diagMount.innerHTML = renderSvg(view);
+    const a11yMount = $('accessible-stage');
+    if (a11yMount) a11yMount.innerHTML = renderAccessibleFlow(view);
+    renderChainSummary(view);
+    renderInspector(view);
+    renderMatrix(view);
+
+    if (announcement) {
+      announce(announcement);
+    }
+  }
+
+  function selectHost(hostId) {
+    currentHostId = hostId;
+    const view = resolveViewState(gitManifest, { hostId: currentHostId, selectedNodeId, localOverlay });
+    renderGitDomain(formatHostAnnouncement(view));
+  }
+
+  function moveHost(delta) {
+    if (!gitManifest) return;
+    const next = stepHost(gitManifest.hosts, currentHostId, delta);
+    if (next) selectHost(next.id);
+  }
+
+  function selectNode(nodeId) {
+    selectedNodeId = nodeId;
+    const view = resolveViewState(gitManifest, { hostId: currentHostId, selectedNodeId, localOverlay });
+    renderGitDomain(`Inspecting ${view.selectedNode.title}: ${view.selectedNode.compliant ? 'Compliant' : 'Not compliant'}.`);
+  }
+
+  function activateDomainTab(domainId) {
+    const tabs = Array.from(document.querySelectorAll('#domain-tabs [role="tab"]'));
+    const panels = Array.from(document.querySelectorAll('[role="tabpanel"]'));
+    tabs.forEach((tab) => {
+      const active = tab.getAttribute('data-domain') === domainId;
+      tab.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    panels.forEach((panel) => {
+      const active = panel.id === `panel-${domainId}`;
+      panel.classList.toggle('is-hidden', !active);
+      if (active) {
+        panel.removeAttribute('hidden');
+      } else {
+        panel.setAttribute('hidden', '');
+      }
+    });
+    const dom = data.domains[domainId];
+    if (dom) {
+      announce(`Showing ${dom.title}.`);
+    }
+  }
+
+  function bindEvents() {
+    const tabsContainer = $('domain-tabs');
+    if (tabsContainer) {
+      tabsContainer.addEventListener('click', (e) => {
+        const tab = e.target.closest('[data-domain]');
+        if (tab) activateDomainTab(tab.getAttribute('data-domain'));
+      });
+      tabsContainer.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+        const tabs = Array.from(tabsContainer.querySelectorAll('[role="tab"]'));
+        const idx = tabs.indexOf(document.activeElement);
+        if (idx === -1) return;
+        e.preventDefault();
+        const nextIdx = (idx + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+        tabs[nextIdx].focus();
+        activateDomainTab(tabs[nextIdx].getAttribute('data-domain'));
+      });
+    }
+
+    const prevBtn = $('prev-host-btn');
+    const nextBtn = $('next-host-btn');
+    const hostSelect = $('host-select');
+    if (prevBtn) prevBtn.addEventListener('click', () => moveHost(-1));
+    if (nextBtn) nextBtn.addEventListener('click', () => moveHost(1));
+    if (hostSelect) hostSelect.addEventListener('change', (e) => selectHost(e.target.value));
+
+    document.addEventListener('click', (e) => {
+      const badge = e.target.closest('[data-badge-node]');
+      if (badge) {
+        e.stopPropagation();
+        return;
+      }
+      const stepEl = e.target.closest('[data-host-step]');
+      if (stepEl) {
+        moveHost(Number(stepEl.getAttribute('data-host-step')));
+        return;
+      }
+      const hostBtn = e.target.closest('[data-host-id]');
+      if (hostBtn) {
+        selectHost(hostBtn.getAttribute('data-host-id'));
+        return;
+      }
+      const nodeEl = e.target.closest('[data-node-id]');
+      if (nodeEl) {
+        selectNode(nodeEl.getAttribute('data-node-id'));
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const stepEl = e.target.closest('[data-host-step]');
+      if (stepEl) {
+        e.preventDefault();
+        moveHost(Number(stepEl.getAttribute('data-host-step')));
+        return;
+      }
+      const nodeEl = e.target.closest('g[data-node-id]');
+      if (nodeEl) {
+        e.preventDefault();
+        selectNode(nodeEl.getAttribute('data-node-id'));
+      }
+    });
+
+    const applyBtn = $('apply-audit-btn');
+    const clearBtn = $('clear-audit-btn');
+    if (applyBtn) {
+      applyBtn.addEventListener('click', () => {
+        const feedback = $('audit-feedback');
+        const res = parseLocalAudit($('audit-json-input').value);
+        if (!res.ok) {
+          feedback.className = 'audit-feedback is-error';
+          feedback.textContent = res.error;
+          announce(res.error);
+          return;
+        }
+        localOverlay = res.overlay;
+        feedback.className = 'audit-feedback is-ok';
+        feedback.textContent = 'Applied local Mac audit overlay to diagram and inspector.';
+        renderGitDomain('Applied local Mac audit overlay.');
+      });
+    }
+    if (clearBtn) {
+      clearBtn.addEventListener('click', () => {
+        localOverlay = null;
+        $('audit-json-input').value = '';
+        const feedback = $('audit-feedback');
+        feedback.className = 'audit-feedback';
+        feedback.textContent = 'Cleared local overlay.';
+        renderGitDomain('Cleared local Mac audit overlay.');
+      });
+    }
+  }
+
+  bindEvents();
+  renderGitDomain();
+})();

@@ -1,0 +1,17 @@
+---
+permalink: /pq-monitor/index.html.md
+---
+{{ toolMarkdown(tools.pqMonitor, site) | safe }}
+
+## Verified Status Snapshot ({{ pqMonitor.lastChanged }})
+
+{%- if pqMonitor.domains.git %}
+
+### {{ pqMonitor.domains.git.title }}
+
+| Provider | Commit Verification | git+ssh User Auth | SSH Transport KEX |
+| --- | --- | --- | --- |
+{%- for host in pqMonitor.domains.git.hosts %}
+| {{ host.name }} (`{{ host.sshHost }}`) | {% if host.commitVerify.compliant %}Compliant{% else %}Not compliant{% endif %} | {% if host.sshAuth.compliant %}Compliant{% else %}Not compliant{% endif %} | {% if host.kex and host.kex.supported %}{{ host.kex.label }}{% else %}Classical{% endif %} |
+{%- endfor %}
+{%- endif %}

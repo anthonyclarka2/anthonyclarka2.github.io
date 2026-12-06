@@ -1,0 +1,207 @@
+#!/usr/bin/env node
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const { runWithConcurrency, fetchPolite, semanticEqual } = require('./pq-probes/polite.js');
+const { probeSshHost, fetchHomebrewOpenSsh, reconcileGitStatus } = require('./pq-probes/ssh-kex.js');
+
+const DATA_DIR = path.resolve(__dirname, '../src/_data/pq-monitor');
+const VALIDATOR_CACHE_PATH = path.resolve(__dirname, '../.cache/pq-http-validators.json');
+
+function loadValidators() {
+  try {
+    if (fs.existsSync(VALIDATOR_CACHE_PATH)) {
+      return JSON.parse(fs.readFileSync(VALIDATOR_CACHE_PATH, 'utf8'));
+    }
+  } catch {
+    // Ignore corrupt cache.
+  }
+  return {};
+}
+
+function saveValidators(cache) {
+  fs.mkdirSync(path.dirname(VALIDATOR_CACHE_PATH), { recursive: true });
+  fs.writeFileSync(VALIDATOR_CACHE_PATH, JSON.stringify(cache, null, 2) + '\n', 'utf8');
+}
+
+function urlHost(url) {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return 'unknown';
+  }
+}
+
+async function checkUrlsPolitely(urls, validators) {
+  const uniqueUrls = Array.from(new Set(urls.filter(Boolean)));
+  const results = await runWithConcurrency(
+    uniqueUrls,
+    async (url) => {
+      const res = await fetchPolite(url, {
+        method: 'HEAD',
+        fallbackGet: true,
+        validator: validators[url] || null,
+      });
+      if (res.ok && (res.etag || res.lastModified)) {
+        validators[url] = {
+          etag: res.etag || null,
+          lastModified: res.lastModified || null,
+        };
+      }
+      return res;
+    },
+    { maxConcurrency: 2, minDelayMs: 600, getHost: urlHost }
+  );
+  return results;
+}
+
+async function verifyGitDomain(manifest, validators) {
+  const sshProbes = await runWithConcurrency(
+    manifest.hosts,
+    (h) => probeSshHost(h.sshHost),
+    { maxConcurrency: 2, minDelayMs: 600, getHost: (h) => h.sshHost }
+  );
+  const probeMap = new Map(sshProbes.map((p) => [p.host, p]));
+
+  const urls = [];
+  for (const comp of Object.values(manifest.components || {})) {
+    if (!comp.skipLinkCheck && comp.docUrl) urls.push(comp.docUrl);
+    if (!comp.skipLinkCheck && comp.secondaryDocUrl) urls.push(comp.secondaryDocUrl);
+  }
+  for (const host of manifest.hosts || []) {
+    if (host.commitVerify && !host.commitVerify.skipLinkCheck && host.commitVerify.docUrl) {
+      urls.push(host.commitVerify.docUrl);
+    }
+    if (host.sshAuth && !host.sshAuth.skipLinkCheck && host.sshAuth.docUrl) {
+      urls.push(host.sshAuth.docUrl);
+    }
+    if (host.sshAuth && !host.sshAuth.skipLinkCheck && host.sshAuth.kexDocUrl) {
+      urls.push(host.sshAuth.kexDocUrl);
+    }
+  }
+
+  const [linkResults, brewVer] = await Promise.all([
+    checkUrlsPolitely(urls, validators),
+    fetchHomebrewOpenSsh(),
+  ]);
+
+  let probeSuccesses = 0;
+  let probeFailures = 0;
+  for (const p of sshProbes) {
+    if (p.ok) {
+      probeSuccesses += 1;
+      process.stdout.write(`[git] SSH OK: ${p.host} (${p.banner}) -> PQ KEX: [${p.pqKex.join(', ')}]\n`);
+    } else {
+      probeFailures += 1;
+      process.stderr.write(`[git] SSH WARN (preserving last-known-good): ${p.host}: ${p.error}\n`);
+    }
+  }
+
+  let docFailures = 0;
+  for (const l of linkResults) {
+    if (l.ok) {
+      process.stdout.write(`[git] DOC OK (${l.status}${l.notModified ? ' cached' : ''}): ${l.url}\n`);
+    } else {
+      docFailures += 1;
+      process.stderr.write(`[git] DOC WARN: ${l.url} (${l.status || l.error})\n`);
+    }
+  }
+  if (brewVer) {
+    process.stdout.write(`[git] Homebrew openssh stable: ${brewVer}\n`);
+  }
+
+  const next = reconcileGitStatus(manifest, probeMap, brewVer);
+  return {
+    next,
+    allLiveProbesFailed: sshProbes.length > 0 && probeSuccesses === 0,
+    probeFailures,
+    docFailures,
+  };
+}
+
+const DOMAIN_VERIFIERS = {
+  git: verifyGitDomain,
+};
+
+function parseArgs(argv) {
+  let domain = 'all';
+  const idx = argv.indexOf('--domain');
+  if (idx !== -1 && argv[idx + 1]) {
+    domain = argv[idx + 1];
+  }
+  return {
+    domain,
+    write: argv.includes('--write'),
+    dryRun: argv.includes('--dry-run'),
+  };
+}
+
+async function main() {
+  const args = parseArgs(process.argv.slice(2));
+  const domainOrder = ['git', 'tls', 'dns', 'email', 'messaging'];
+  const selected = args.domain === 'all' ? domainOrder : [args.domain];
+
+  const validators = loadValidators();
+  const today = new Date().toISOString().slice(0, 10);
+  let semanticChanged = false;
+  let hardFailure = false;
+
+  for (const dom of selected) {
+    const filePath = path.join(DATA_DIR, `${dom}.json`);
+    if (!fs.existsSync(filePath)) {
+      if (args.domain !== 'all') {
+        process.stderr.write(`Unknown or unimplemented domain "${dom}" (${filePath} not found)\n`);
+        process.exitCode = 1;
+        return;
+      }
+      continue;
+    }
+
+    const verifier = DOMAIN_VERIFIERS[dom];
+    if (!verifier) {
+      process.stderr.write(`No verifier registered for domain "${dom}"\n`);
+      continue;
+    }
+
+    const current = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+    const res = await verifier(current, validators);
+
+    if (res.allLiveProbesFailed) {
+      hardFailure = true;
+      process.stderr.write(`[${dom}] ERROR: all live probes failed.\n`);
+    }
+
+    const changed = !semanticEqual(current, res.next);
+    if (changed) {
+      semanticChanged = true;
+      res.next.lastChanged = today;
+      if (args.write && !args.dryRun) {
+        fs.writeFileSync(filePath, JSON.stringify(res.next, null, 2) + '\n', 'utf8');
+        process.stdout.write(`[${dom}] Updated ${path.relative(process.cwd(), filePath)} (lastChanged=${today})\n`);
+      } else {
+        process.stdout.write(`[${dom}] Semantic change detected (dry-run; not written)\n`);
+      }
+    } else {
+      process.stdout.write(`[${dom}] No semantic PQ status changes.\n`);
+    }
+  }
+
+  if (!args.dryRun) {
+    saveValidators(validators);
+  }
+  process.stdout.write(`SEMANTIC_CHANGED=${semanticChanged}\n`);
+
+  if (hardFailure) {
+    process.exitCode = 1;
+  }
+}
+
+if (require.main === module) {
+  main();
+}
+
+module.exports = {
+  parseArgs,
+  DOMAIN_VERIFIERS,
+};

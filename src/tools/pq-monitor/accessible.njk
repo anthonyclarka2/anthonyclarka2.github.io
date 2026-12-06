@@ -1,0 +1,83 @@
+---
+layout: layouts/base-accessible.njk
+permalink: /pq-monitor/accessible.html
+assetPrefix: ".."
+footerText: "jarvisclark.com · Hampshire, UK · Plain accessible overview (zero JavaScript)"
+footerLinkHref: ./index.html
+footerLinkLabel: Interactive monitor
+plainNav:
+  - href: ../accessible.html
+    label: Return to accessible home
+  - href: ./index.html
+    label: Launch interactive monitor
+  - href: "#domain-git"
+    label: Git, SSH & YubiKey
+  - href: "#notes"
+    label: Architecture & Notes
+  - href: "#references"
+    label: References
+eleventyComputed:
+  standardSiteEligible: "{{ tools.pqMonitor.standardSiteEligible }}"
+  standardSiteRkey: "{{ tools.pqMonitor.standardSiteRkey }}"
+  pageTitle: "{{ tools.pqMonitor.accessibleTitle }}"
+  pageDescription: "{{ tools.pqMonitor.description }}"
+---
+      <h1>{{ tools.pqMonitor.title }}</h1>
+      <p>{{ tools.pqMonitor.summary }}</p>
+      <p>
+        Last semantic status change: <strong>{{ pqMonitor.lastChanged }}</strong>.
+        Open the <a href="./index.html">interactive monitor</a> for the SVG architecture diagram and optional macOS <code>check-pq.sh</code> local overlay.
+      </p>
+
+      {%- if pqMonitor.domains.git %}
+      <h2 id="domain-git">{{ pqMonitor.domains.git.title }}</h2>
+      <p>{{ pqMonitor.domains.git.description }}</p>
+
+      <h3>Local Components</h3>
+      <ul>
+        {%- for id, comp in pqMonitor.domains.git.components %}
+        <li>
+          <strong>{{ comp.title }}</strong> [{{ comp.verificationMethod }}]:
+          {% if comp.compliant %}Compliant{% else %}Not compliant{% endif %}{% if comp.kex and comp.kex.supported %} ({{ comp.kex.label }}){% endif %} —
+          {{ comp.summary }}
+          <a href="{{ comp.docUrl }}" rel="noopener noreferrer">Docs</a>
+        </li>
+        {%- endfor %}
+      </ul>
+
+      <h3>Remote Git Hosting Providers</h3>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Provider</th>
+            <th scope="col">Commit Verification</th>
+            <th scope="col">git+ssh Auth</th>
+            <th scope="col">SSH Transport KEX</th>
+          </tr>
+        </thead>
+        <tbody>
+          {%- for host in pqMonitor.domains.git.hosts %}
+          <tr>
+            <th scope="row">{{ host.name }} (<code>{{ host.sshHost }}</code>)</th>
+            <td>{% if host.commitVerify.compliant %}Compliant{% else %}Not compliant{% endif %} [{{ host.commitVerify.verificationMethod }}]</td>
+            <td>{% if host.sshAuth.compliant %}Compliant{% else %}Not compliant{% endif %} [{{ host.sshAuth.verificationMethod }}]</td>
+            <td>{% if host.kex and host.kex.supported %}{{ host.kex.label }} ({{ host.kex.algorithms | join(", ") }}){% else %}Classical{% endif %} [{{ host.kex.verificationMethod }}]</td>
+          </tr>
+          {%- endfor %}
+        </tbody>
+      </table>
+      {%- endif %}
+
+      <h2 id="notes">Visitor Isolation &amp; Scheduling</h2>
+      <ul>
+        {%- for note in tools.pqMonitor.notes %}
+        <li>{{ note }}</li>
+        {%- endfor %}
+      </ul>
+
+      <h2 id="references">References</h2>
+      <ul>
+        {%- for ref in tools.pqMonitor.references %}
+        <li><a href="{{ ref.href }}" rel="noopener noreferrer">{{ ref.title }}</a></li>
+        {%- endfor %}
+      </ul>

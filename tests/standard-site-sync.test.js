@@ -55,6 +55,7 @@ test('generated .cache/standard-site-manifest.json and _site/ HTML document link
   assert.deepEqual(docPaths, [
     '/articles/single-source-accessible-eleventy/',
     '/docs/site/',
+    '/pq-monitor/',
     '/projects/example-phase-workflow/',
     '/projects/getael/',
     '/projects/keytog/',
@@ -170,12 +171,12 @@ test('syncStandardSite creates, skips unchanged, updates changed records without
   assert.equal(uploadCount, 0);
   assert.equal(putCount, 0);
 
-  // First real sync creates publication + 7 docs and uploads blobs.
+  // First real sync creates publication + 8 docs and uploads blobs.
   const firstRes = await syncStandardSite({ manifest, client, dryRun: false, repoRoot: REPO_ROOT });
   assert.equal(firstRes.publication.action, 'create');
-  assert.equal(firstRes.documents.length, 7);
-  assert.equal(putCount, 8);
-  assert.equal(uploadCount, 8);
+  assert.equal(firstRes.documents.length, 8);
+  assert.equal(putCount, 9);
+  assert.equal(uploadCount, 9);
 
   // Second sync with no changes performs zero writes or blob uploads.
   uploadCount = 0;

@@ -45,5 +45,10 @@
   {%- if toolJs %}
   <script src="{{ toolJs }}" defer></script>
   {%- endif %}
+  {%- if toolScripts %}
+  {%- for scriptSrc in toolScripts %}
+  <script src="{{ scriptSrc }}" defer></script>
+  {%- endfor %}
+  {%- endif %}
 </body>
 </html>
