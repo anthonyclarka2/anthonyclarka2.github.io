@@ -3,7 +3,7 @@
   "domain": "git",
   "title": "Git, SSH & YubiKey",
   "description": "Tracks post-quantum authentication and commit signing keys (plus ML-KEM SSH transport) across YubiKey OpenPGP subkeys, GnuPG gpg-agent, macOS & Homebrew OpenSSH, and 6 Git hosting providers.",
-  "lastChanged": "2026-12-06",
+  "lastChanged": "2026-12-07",
   "components": {
     "yubikey-storage": {
       "id": "yubikey-storage",
@@ -151,7 +151,7 @@
       "id": "tangled",
       "name": "Tangled.org",
       "sshHost": "tangled.org",
-      "sshBanner": "SSH-2.0-russh_0.61.2",
+      "sshBanner": "SSH-2.0-russh_0.66.1",
       "commitVerify": {
         "verificationMethod": "spec-and-release",
         "compliant": false,
@@ -168,7 +168,11 @@
         "supported": true,
         "label": "KEX: mlkem768",
         "algorithms": [
-          "mlkem768x25519-sha256"
+          "mlkem768x25519-sha256",
+          "sntrup761x25519-sha512",
+          "sntrup761x25519-sha512@openssh.com",
+          "mlkem768nistp256-sha256",
+          "mlkem1024nistp384-sha384"
         ]
       }
     },
@@ -201,7 +205,7 @@
       "id": "codeberg",
       "name": "Codeberg (Forgejo)",
       "sshHost": "codeberg.org",
-      "sshBanner": "SSH-2.0-OpenSSH_10.0p2 Debian-7+deb13u4",
+      "sshBanner": "SSH-2.0-OpenSSH_10.6p2 Debian-1~bpo13+1",
       "commitVerify": {
         "verificationMethod": "spec-and-release",
         "compliant": false,
@@ -228,7 +232,7 @@
       "id": "bitbucket",
       "name": "Bitbucket Cloud",
       "sshHost": "bitbucket.org",
-      "sshBanner": "SSH-2.0-conker_761dff656e-17539 bb283150fcd5",
+      "sshBanner": "SSH-2.0-conker_761dff656e-17539 8f025fffdb78",
       "commitVerify": {
         "verificationMethod": "spec-and-release",
         "compliant": false,
