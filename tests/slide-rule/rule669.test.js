@@ -509,18 +509,35 @@ test('the rule has the proportions of the instrument', () => {
 
 /* --------------------------------------------------------------- fidelity */
 
-test('rows whose graduations could not be read are marked unverified', () => {
-  // These are the rows where a photograph showed the name but not the rule. They
-  // are recorded as unknown rather than invented, so the renderer can decline to
-  // fabricate ticks for them. SRT is the only one left: every other row has been
-  // read closely enough to graduate.
+test('every row on both faces has been walked and carries regions', () => {
+  // SRT was the last row left unverified; now every row on both faces is
+  // graduated from the photographs and carries its own `regions`.
   const marked = [];
   for (const face of ['front', 'back']) {
     for (const row of rule.layout(face)) {
       if (row.unverified) marked.push(row.name);
+      assert.ok(Array.isArray(row.regions) && row.regions.length > 0,
+        `${face} ${row.name} carries regions`);
     }
   }
-  assert.deepEqual(marked, ['SRT'], 'SRT is the only unverified row');
+  assert.deepEqual(marked, [], 'no unverified rows remain');
+});
+
+test('rows mirror away from the seams across both faces', () => {
+  const expectedMirror = {
+    front: ['CF', 'CIF', 'D', 'LL3', 'LL2'],
+    back: ['B', 'D', 'DI', 'LL1'],
+  };
+  for (const face of ['front', 'back']) {
+    const mirrored = rule.layout(face).filter((r) => r.mirror).map((r) => r.name);
+    assert.deepEqual(mirrored, expectedMirror[face], `${face} mirrored rows`);
+  }
+});
+
+test('SRT maps to the projected small-angle scale', () => {
+  const srt = rule.layout('back').find((r) => r.name === 'SRT');
+  assert.ok(srt, 'SRT is on the back');
+  assert.equal(g.describe(srt.scale).kind, 'projected');
 });
 
 test('DF is graduated, because the folded construction is known', () => {

@@ -398,50 +398,56 @@ The test command is the one in `.github/workflows/pages.yml`.
   past ten, and reads roots with the cursor on A or K. Multiplication, division,
   powers and roots now work for operands the old four-decade model refused.
 
-**The walk, which is the current work.** Rows are being read off the instrument
-one at a time and encoded as `regions` (how finely a stretch is marked, and which
-of its marks are printed longer) plus `marks` (the numbers it prints). Grade and
-number are independent — LL03 prints `.005` on a medium tick and `.0005` on a
-long one — so neither is derived from the other.
+**The walk is complete across all 21 rows on both faces.** Every row is now
+encoded as `regions` (how finely a stretch is marked, and which of its marks
+are printed longer) plus `marks`/`ends`/`pairs`, and `SRT` has been recovered
+and graduated (`0.01` to `0.1` radians, `0.573°` to `5.730°`). Grade and number
+are independent — LL03 prints `.005` on a medium tick and `.0005` on a long
+one — so neither is derived from the other.
 
 | row | state |
 | --- | --- |
-| LL02 | walked, tick for tick |
-| LL03 | walked, tick for tick |
-| CF, DF | walked, and mirror images of each other |
-| LL3, LL2, LL01, LL1 | numbers read from the photographs; marks between them are a uniform comb, not a reading |
-| CIF, CI, C, D | numbers and spacing generated from C's break-down; never walked |
-| L, K, A, B | generated; L read as `.0 .1 … .9 1` |
-| T, S | generated: whole degrees, thinned; never walked |
-| SRT | not recovered at all, drawn as a name only |
-| DI | generated, and paired with D |
+| LL02, LL03 | walked, tick for tick, with end-of-row range captions |
+| CF, DF | walked, mirror images of each other across the upper seam |
+| CIF, CI, C, D | walked (`CIF` mirrored, bare left end, `3.1` right end; `D` mirrored below lower seam; `1` at far ends) |
+| LL3, LL2 | walked, mirrored below `D` (`LL3` includes `15`; `LL2` carries its 15 labels), with range captions |
+| LL01, LL1 | walked (`LL01` with `.985` and bare right end; `LL1` mirrored with `1.015` and bare right end), with range captions |
+| L, K, A, B | walked (`L` 0..1 in 0.002 steps; `A`/`B` mirrored across upper seam with `π` gauge mark; `K` 3 decades) |
+| T, S | walked with side-by-side red/black complement pairs (`84\|6`, etc.), black `45`/`90` ends, and range captions (`T` dual red/black) |
+| SRT | recovered and walked (`0.01` to `0.1` radians, `.6..5`), with `0.01 to 0.1` caption |
+| DI | walked, mirrored below `D`, paired with `CI` |
 
-Structural facts the walk has established, which the code now carries: a row's
-printing can fall on either side of its baseline (`mirror`, CF alone so far); a
-number can be centred on its tick or anchored by its last character (`numbers`);
-a number can be printed smaller than its row's others (`small`); a row's ends can
-be graded and named independently of its stretches (`ends`); and a stretch can
-name individual longer marks that fall on no step (`longAt`, which is how CF's 25
-is described).
-
-**Still not drawn at all:** the `S`/`T` complement pairs (`84|6`, `83|7`) and
-every row's end-of-row range caption.
+Structural facts the walk has established, which the code now carries:
+- **Uniform mirror symmetry:** upper stock and lower slide rows are upright;
+  upper slide (`CF`, `CIF`, `B`) and lower stock (`D`, `LL3`, `LL2`, `DI`, `LL1`)
+  rows are mirrored (`mirror: true`) so adjacent rows across both seams point
+  away from each other.
+- A number can be centred on its tick or anchored by its last character (`numbers`).
+- A number can be printed smaller than its row's others (`small`).
+- A row's ends and interior gauge marks (`π` on `A`/`B`) can be graded and named
+  independently of its stretches (`ends`).
+- A stretch can name individual longer marks that fall on no step (`longAt`,
+  which is how CF's 25 is described).
+- `S` and `T` render side-by-side complement pairs (`pairs`, red complement left,
+  black primary angle right), and 9 rows render end-of-row range captions (`caption`).
 
 **Next session, in this order.**
 
-1. **Carry on walking the rows.** `LL3` and `LL2` are the next with real
-   content to check, then the C family, `L`/`K`/`A`/`B`, and the trig rows.
-
-2. **Debug the zoom and the animation across steps.** The main view is a fixed
+1. **Debug the zoom and the animation across steps.** The main view is a fixed
    `DETAIL_PX_PER_UNIT` of 1.25 and so is 2532px wide against a panel of about
    880, which is deliberate — it overflows and scrolls. What is not settled is
    whether the container should scroll to follow the camera's focus
    automatically or stay where the reader put it.
 
-3. **The slide's ends.** The bar now travels up to its own length, which is what
+2. **The slide's ends.** The bar now travels up to its own length, which is what
    dividing by a value below one takes, so it is clipped to the body of the rule
    rather than allowed to hang past the end caps. Worth a look in the browser at
    the extremes of travel.
+
+3. **Cursor glass height on the back face & `SRT`/LL choreography in `plan.js`.**
+   `drawCursor` currently sizes the glass margin from `band.height * 0.75`, which
+   leaves `LL01` above the glass on the 11-row back face. Also `plan.js` does
+   not yet animate `SRT` small-angle trig or log-log `e^x` / `y^x` operations.
 
 **Worth re-measuring rather than trusting.** Everything about layout was checked
 in a real browser because the DOM stub cannot see any of it. The figures recorded
@@ -452,13 +458,9 @@ were measured at one window width.
 
 ## Suggested order of work
 
-1. **Walk each row against the photographs**, one at a time. Everything
-   unverified is listed in `plans/SCALES.md`.
-2. **Zoom and scroll** across steps.
-3. **`S` and `T` paired labels**, and the end-of-row captions. Both are readable
-   in the photographs and neither is implemented: the complement pairs
-   (`84|6`, `83|7`) sit near the left of both rows, and every row carries its
-   range caption in the end column.
+1. **Zoom and scroll** across steps.
+2. **Slide ends** at extreme travel.
+3. **Cursor glass height** on the back face and **`SRT`/LL choreography** in `plan.js`.
 
 Everything above needs a browser check as well as a green suite. The row order,
 the band, the seams and the midline are all layout, and the DOM stub cannot see

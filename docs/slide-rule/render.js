@@ -225,7 +225,7 @@
     // instrument prints in smaller type, which the folded pair does between its
     // major 1 and 2. Grade and number are independent: a row can print a number
     // on a medium tick.
-    const push = (x, label, grade, small) => {
+    const push = (x, label, grade, small, complement) => {
       if (!Number.isFinite(x)) return;
       // Graduations are clipped to the graduated area. The margin left of the
       // index belongs to the legends and to the overhang, where a tangent above
@@ -237,6 +237,7 @@
         label: label || '',
         grade,
         small: !!small,
+        complement: complement || '',
       });
     };
 
@@ -427,9 +428,9 @@
    * while the printed `.0005`, `.0002` and `.0001` sit on long ones, so grading a
    * mark by whether it is printed would get one of those two groups wrong.
    */
-  function printedValues(row) {
+  function expandMarks(list) {
     const out = new Map();
-    for (const entry of row.marks || []) {
+    for (const entry of list || []) {
       // A bare number is a value the row prints; `{ run: [from, to, step] }`
       // stands for every value from one to the other at that step.
       if (typeof entry === 'number') {
@@ -445,6 +446,10 @@
       }
     }
     return out;
+  }
+
+  function printedValues(row) {
+    return expandMarks(row.marks);
   }
 
   /**
@@ -496,24 +501,34 @@
     for (const value of def.range) add(value, 0);
 
     const printed = printedValues(row);
+    const pairs = expandMarks(row.pairs);
     // A folded row's numbers are its mantissa -- 1 for ten, 4 for forty -- which
     // is what the scale is read as, not the value the graduation carries.
     const cyclic = CYCLIC[def.kind];
+    const minDigits = row.minDigits !== undefined ? row.minDigits : 2;
     const named = new Map();
     for (const [v, text, grade] of row.ends || []) {
       const key = v.toFixed(9);
       named.set(key, text);
-      // An end that carries a name also carries a grade, since the two are
-      // independent here too.
-      if (grade !== undefined && marks.has(key)) marks.get(key).grade = grade;
+      // An end or interior gauge mark (like π on A/B) may not fall on any
+      // region step, so ensure it exists in `marks` and carries its grade.
+      if (!marks.has(key)) add(v, grade !== undefined ? grade : 0);
+      else if (grade !== undefined) marks.get(key).grade = grade;
     }
 
     for (const mark of marks.values()) {
       const key = mark.v.toFixed(9);
       let text = '';
+      let complement = '';
       if (named.has(key)) text = named.get(key);
-      else if (printed.has(key)) text = cyclic ? cyclicLabel(def, mark.v) : belowOne(mark.v, 2);
-      push(g.posOf(def.name, mark.v), text, mark.grade, mark.small);
+      else if (pairs.has(key)) {
+        const primary = Math.round(mark.v);
+        text = String(primary);
+        complement = String(90 - primary);
+      } else if (printed.has(key)) {
+        text = cyclic ? cyclicLabel(def, mark.v) : belowOne(mark.v, minDigits);
+      }
+      push(g.posOf(def.name, mark.v), text, mark.grade, mark.small, complement);
     }
   }
 
@@ -591,7 +606,7 @@
     const sorted = [...ticks].sort((a, b) => a.x - b.x);
     const marked = sorted.filter((t) => t.label);
     if (marked.length <= 2) return ticks;
-    const need = (tick) => 8 + tick.label.length * 3.6;
+    const need = (tick) => 8 + ((tick.complement ? tick.complement.length + 1 : 0) + tick.label.length) * 3.6;
 
     // The two ends are kept before anything else is decided, so the rule that a
     // scale must be able to name its own range cannot be lost to a neighbour.
@@ -605,7 +620,7 @@
     for (let i = 1; i < marked.length; i++) {
       const tick = marked[i];
       if (tick.keep) { lastX = tick.x; continue; }
-      if (tick.x - lastX < need(tick)) { tick.label = ''; continue; }
+      if (tick.x - lastX < need(tick)) { tick.label = ''; tick.complement = ''; continue; }
       lastX = tick.x;
     }
 
@@ -618,7 +633,7 @@
       const tick = marked[i];
       if (!tick.label) continue;
       if (tick.keep) { nextX = tick.x; continue; }
-      if (nextX - tick.x < need(tick)) { tick.label = ''; continue; }
+      if (nextX - tick.x < need(tick)) { tick.label = ''; tick.complement = ''; continue; }
       nextX = tick.x;
     }
     return ticks;
@@ -672,24 +687,52 @@
         // it is mirrored. Written as "the tip plus a fraction of the font" so
         // that both directions come out of one expression.
         const tip = tickBase + tickDir * row.height * rule669.TALLEST_GRADUATION;
-        // Two placements, both read off the instrument. C, D and the log-log
-        // rows anchor a number by its END, so the tick runs between its last two
-        // characters: `.50` comes out `.5` left of the tick and `0` right of it,
-        // and a single digit sits wholly to the right. The folded pair centres
-        // its numbers over the tick instead, which is why CF and DF say so.
-        const centred = row.numbers === 'centred';
-        const fontSize = grade.font * (tick.small ? 0.75 : 1);
-        const text = el('text', {
-          x: (centred ? tick.x : tick.x + fontSize * 0.62).toFixed(1),
-          y: (tip + fontSize * 0.35).toFixed(1),
-          'text-anchor': centred ? 'middle' : 'end',
-          fill: numberInk,
-          'font-size': fontSize.toFixed(1),
-          'data-small': tick.small ? '1' : '0',
-          opacity: tick.grade === 0 ? 0.95 : 0.7,
-        });
-        text.textContent = tick.label;
-        group.appendChild(text);
+        if (tick.complement) {
+          const pairFont = grade.font * 0.85;
+          const pairY = (tip + pairFont * 0.35).toFixed(1);
+          const comp = el('text', {
+            x: (tick.x - 1.5).toFixed(1),
+            y: pairY,
+            'text-anchor': 'end',
+            fill: 'var(--red-ink)',
+            'font-size': pairFont.toFixed(1),
+            'data-role': 'complement',
+            opacity: 0.95,
+          });
+          comp.textContent = tick.complement;
+          group.appendChild(comp);
+
+          const prim = el('text', {
+            x: (tick.x + 1.5).toFixed(1),
+            y: pairY,
+            'text-anchor': 'start',
+            fill: ink,
+            'font-size': pairFont.toFixed(1),
+            'data-role': 'primary',
+            opacity: 0.95,
+          });
+          prim.textContent = tick.label;
+          group.appendChild(prim);
+        } else {
+          // Two placements, both read off the instrument. C, D and the log-log
+          // rows anchor a number by its END, so the tick runs between its last two
+          // characters: `.50` comes out `.5` left of the tick and `0` right of it,
+          // and a single digit sits wholly to the right. The folded pair centres
+          // its numbers over the tick instead, which is why CF and DF say so.
+          const centred = row.numbers === 'centred';
+          const fontSize = grade.font * (tick.small ? 0.75 : 1);
+          const text = el('text', {
+            x: (centred ? tick.x : tick.x + fontSize * 0.62).toFixed(1),
+            y: (tip + fontSize * 0.35).toFixed(1),
+            'text-anchor': centred ? 'middle' : 'end',
+            fill: numberInk,
+            'font-size': fontSize.toFixed(1),
+            'data-small': tick.small ? '1' : '0',
+            opacity: tick.grade === 0 ? 0.95 : 0.7,
+          });
+          text.textContent = tick.label;
+          group.appendChild(text);
+        }
       }
     }
 
@@ -725,6 +768,26 @@
       });
       note.textContent = 'not recovered';
       group.appendChild(note);
+    }
+
+    if (row.caption && row.caption.length) {
+      const ys = row.caption.length === 1
+        ? [row.y - row.height * 0.5 + 3]
+        : [row.y - row.height * 0.65 + 3, row.y - row.height * 0.22 + 3];
+      row.caption.forEach((cap, idx) => {
+        const y = ys[idx] !== undefined ? ys[idx] : ys[ys.length - 1];
+        const caption = el('text', {
+          id: 'caption',
+          x: (g.axisPx + 14).toFixed(1),
+          y: y.toFixed(1),
+          'text-anchor': 'start',
+          fill: cap.red ? 'var(--red-ink)' : ink,
+          'font-size': 8,
+          opacity: 0.85,
+        });
+        caption.textContent = cap.text;
+        group.appendChild(caption);
+      });
     }
 
     parent.appendChild(group);

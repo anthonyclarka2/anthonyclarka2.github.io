@@ -115,7 +115,7 @@ in which the whole stock was treated as one four-decade axis.
 | `LL01`, `LL02`, `LL03`, `LL1`, `LL2`, `LL3` | one decade of `log10(\|ln v\|)` each | spans the full length |
 | `S` | sine of an angle | `log10(sin θ) + 1` |
 | `T` | tangent of an angle | `log10(tan θ) + 1` |
-| `SRT` | small angles | not yet recovered |
+| `SRT` | small angles (0.01 to 0.1 rad, ~0.573° to ~5.730°) | `log10(θ_rad) + 2` |
 
 Notes:
 
@@ -157,15 +157,15 @@ rows close to one.
 
 ## The paired labels on `S` and `T`
 
-Both `S` and `T` carry stacked pairs at the same graduation: a red number over
-a black number, written here as `84|6` — red `84` over black `6`. These are
-the complement pairs. The black number is the angle whose sine (on `S`) or
+Both `S` and `T` carry side-by-side complement pairs at the same graduation: a
+red number on the left and a black number on the right, written here as `84|6`
+— red `84` beside black `6`. The black number is the angle whose sine (on `S`) or
 tangent (on `T`) the graduation reads; the red number is its complement.
 
 `sin 6` and `tan 6` differ by about 0.5%, so the `84|6` pair sits at almost
 exactly the same place on both rows, which is what the photograph shows.
 
-Reproducing the pairs is not yet implemented.
+Implemented in `rule669.js` (`pairs` on `T` and `S`) and `render.js`.
 
 ## What the first pass got wrong
 
@@ -191,18 +191,10 @@ Recorded so the mistakes are not repeated:
 - **The name.** The instrument is a K&E 4181-3; `669` and `352669` are serial
   numbers stamped on it.
 
-## Not yet recovered
+## Recovered and implemented
 
-Recorded so that nothing is filled in silently:
-
-- **`SRT`'s graduations.** The row is on the back face's slide and is
-  labelled, but its graduation has not been recovered from the photographs.
-  Nothing about it is claimed here.
-- **The subdivision density of `LL03` and `LL02`.** The log-log construction
-  is settled, but which intermediate values these two rows print, and how
-  finely, has not been read off the instrument.
-- **The `S`/`T` paired labels.** Which graduations carry a pair rather than a
-  single figure has not been established, and reproducing the pairs is not yet
-  implemented.
-- **The end-of-row captions.** The six log-log captions are transcribed above;
-  the captions on the other rows have not been read. None of them is drawn yet.
+All 21 rows across both faces (`LL02`, `LL03`, `DF`, `CF`, `CIF`, `CI`, `C`,
+`D`, `LL3`, `LL2`, `LL01`, `L`, `K`, `A`, `B`, `T`, `SRT`, `S`, `DI`, `LL1`)
+have been walked against the photographs, including `SRT` (`0.01` to `0.1`
+radians), `S`/`T` complement pairs, and all nine end-of-row range captions
+(`LL02`, `LL03`, `LL3`, `LL2`, `LL01`, `T` dual red/black, `SRT`, `S`, `LL1`).

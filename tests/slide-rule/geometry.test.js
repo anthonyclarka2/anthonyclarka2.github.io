@@ -325,6 +325,26 @@ test('a sine and a tangent are the same length near six degrees', () => {
   assert.ok(d < 0.005, `S 6 and T 6 are ${(d * 100).toFixed(2)}% of the rule apart`);
 });
 
+test('SRT covers 0.01 to 0.1 radians and reads 100 times radians on D', () => {
+  const g = geometry(AXIS);
+  const deg = 180 / Math.PI;
+  close(g.posOf('SRT', 0.01 * deg), 0, 'SRT opens at 0.01 rad');
+  close(g.posOf('SRT', 0.1 * deg), 1000, 'SRT closes at 0.1 rad');
+  close(g.read('D', g.posOf('SRT', 1)), 100 * Math.PI / 180, 'SRT 1° reads 100*rad on D');
+  for (const angle of [0.6, 1, 2, 3, 4, 5]) {
+    close(g.read('SRT', g.posOf('SRT', angle)), angle, `SRT round trip at ${angle}°`);
+  }
+});
+
+test('LL02 and LL03 are on the fixed stock, unaffected by slide offset', () => {
+  const g = geometry(AXIS);
+  for (const name of ['LL02', 'LL03']) {
+    assert.equal(g.describe(name).side, 'stock', `${name} is on the stock`);
+    assert.equal(g.read(name, 400, 150), g.read(name, 400, 0),
+      `${name} reading ignores slide offset`);
+  }
+});
+
 /* ------------------------------------------------------------- refusal */
 
 test('an unknown scale is refused rather than silently placed', () => {

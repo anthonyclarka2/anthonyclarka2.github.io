@@ -106,8 +106,8 @@
        place 20000 anywhere on a one-decade row, while log10(ln v) puts it at
        99.6% along, which is where the photograph shows it. */
     LL01: { side: 'stock', kind: 'log-log', of: 'below', range: [Math.exp(-0.01), Math.exp(-0.1)] },
-    LL02: { side: 'slide', kind: 'log-log', of: 'below', range: [Math.exp(-0.1), Math.exp(-1)] },
-    LL03: { side: 'slide', kind: 'log-log', of: 'below', range: [Math.exp(-1), Math.exp(-10)] },
+    LL02: { side: 'stock', kind: 'log-log', of: 'below', range: [Math.exp(-0.1), Math.exp(-1)] },
+    LL03: { side: 'stock', kind: 'log-log', of: 'below', range: [Math.exp(-1), Math.exp(-10)] },
     LL1: { side: 'stock', kind: 'log-log', of: 'above', range: [Math.exp(0.01), Math.exp(0.1)] },
     LL2: { side: 'stock', kind: 'log-log', of: 'above', range: [Math.exp(0.1), Math.E] },
     LL3: { side: 'stock', kind: 'log-log', of: 'above', range: [Math.E, Math.exp(10)] },
@@ -121,11 +121,16 @@
        photographs show the `84|6` complement pairs -- and the fine subdivision
        is at the right where sin flattens out. T runs 5.71 to 45 degrees.
 
-       Read on D, as ten times the trig value. That is also what settles the old
-       open issue about sine needing two scales from different faces: S is read
-       against D, and D is printed on both faces. */
+       SRT (Sine-Radian-Tangent) covers small angles from 0.01 to 0.1 radians
+       (0.573° to 5.730°), where sin θ ≈ tan θ ≈ θ in radians, read on D as
+       100 times the value (decadeShift: 2).
+
+       Read on D, as ten times the trig value (100 times for SRT). That is also
+       what settles the old open issue about sine needing two scales from
+       different faces: S is read against D, and D is printed on both faces. */
     S: { side: 'slide', kind: 'projected', fn: Math.sin, inverse: Math.asin, range: [5.7392, 90] },
     T: { side: 'slide', kind: 'projected', fn: Math.tan, inverse: Math.atan, range: [5.7106, 45] },
+    SRT: { side: 'slide', kind: 'projected', fn: (r) => r, inverse: (v) => v, decadeShift: 2, range: [0.01 * DEG, 0.1 * DEG] },
   };
 
   function geometry(options) {
@@ -182,9 +187,9 @@
           return (Math.log10(Math.abs(distance)) - logLogLo(def)) / logLogSpan(def);
         }
         case 'projected':
-          // sin and tan both run 0.1 to 1 across the rule, which is exactly one
-          // decade, so the +1 is what puts the index at 0.1.
-          return Math.log10(def.fn(v / DEG)) + 1;
+          // sin and tan both run 0.1 to 1 across the rule (decadeShift: 1),
+          // while SRT runs 0.01 to 0.1 radians (decadeShift: 2).
+          return Math.log10(def.fn(v / DEG)) + (def.decadeShift || 1);
         default:
           throw new Error(`no position rule for ${def.kind}`);
       }
@@ -240,8 +245,10 @@
           return def.of === 'below' ? Math.exp(-distance) : Math.exp(distance);
         }
         case 'projected': {
-          const value = Math.pow(10, f - 1);
-          if (value <= 0 || value > 1) return NaN;
+          const shift = def.decadeShift || 1;
+          const value = Math.pow(10, f - shift);
+          const maxVal = Math.pow(10, 1 - shift);
+          if (value <= 0 || value > maxVal) return NaN;
           return def.inverse(value) * DEG;
         }
         default:

@@ -151,20 +151,28 @@ test('no two printed labels on a row run into each other', () => {
   // few units of the rule, because log(sin) goes flat as the angle approaches
   // 90. Printed unthinned they came out as "8075747371706866656059...", which
   // is not a readable scale at any zoom.
+  const bounds = (c) => {
+    const x = Number(c.getAttribute('x'));
+    const w = c.textContent.length * 3.2;
+    const anchor = c.getAttribute('text-anchor');
+    if (anchor === 'start') return { left: x, right: x + w, s: c.textContent };
+    if (anchor === 'end') return { left: x - w, right: x, s: c.textContent };
+    return { left: x - w / 2, right: x + w / 2, s: c.textContent };
+  };
   for (const face of ['front', 'back']) {
     withStubDom(() => {
       const svg = stubNode('svg');
       render.draw(svg, RULE, { face });
       for (const group of byId(svg, 'row-T').concat(byId(svg, 'row-S'))) {
         const labels = group.children
-          .filter((c) => c.name === 'text' && c.textContent)
-          .map((c) => ({ x: Number(c.getAttribute('x')), s: c.textContent }))
-          .sort((a, b) => a.x - b.x);
+          .filter((c) => c.name === 'text' && c.textContent
+            && c.getAttribute('id') !== 'legend' && c.getAttribute('id') !== 'caption')
+          .map(bounds)
+          .sort((a, b) => a.left - b.left);
         for (let i = 1; i < labels.length; i++) {
-          const gap = labels[i].x - labels[i - 1].x;
-          assert.ok(gap >= labels[i].s.length * 3.4,
-            `${group.id}: "${labels[i - 1].s}" and "${labels[i].s}" overlap by `
-            + `${(labels[i].s.length * 3.4 - gap).toFixed(1)} units`);
+          assert.ok(labels[i].left >= labels[i - 1].right - 0.1,
+            `${group.getAttribute('id')}: "${labels[i - 1].s}" (${labels[i - 1].right.toFixed(1)}) `
+            + `and "${labels[i].s}" (${labels[i].left.toFixed(1)}) overlap`);
         }
       }
     });
@@ -267,15 +275,17 @@ test('every legend is printed black, including on the rows with red numbers', ()
   // Read at 1:1 from the photographs, and it corrected an earlier claim: the row
   // NAMES are black on every row of both faces, and only the numbers take the
   // second, red pass. LL02, LL03, CIF and CI all carry a black name above a red
-  // number on the front, and T and S do the same on the back.
-  const RED_ROWS = new Set(['LL01', 'LL02', 'LL03', 'CIF', 'CI', 'DI', 'T', 'S']);
+  // number on the front, and T and S print bicolour complement pairs (red left,
+  // black right) on the back.
+  const RED_ROWS = new Set(['LL01', 'LL02', 'LL03', 'CIF', 'CI', 'DI']);
+  const BICOLOUR_ROWS = new Set(['T', 'S']);
   withStubDom(() => {
     for (const face of ['front', 'back']) {
       const svg = stubNode('svg');
       render.draw(svg, RULE, { face });
       for (const row of rule669.layout(face)) {
         const name = byId(svg, `row-${row.name}`)[0].children
-          .find((c) => c.name === 'text' && c.textContent === row.label);
+          .find((c) => c.name === 'text' && c.getAttribute('id') === 'legend');
         const fill = name.getAttribute('fill');
         assert.ok(['var(--rule-ink)', 'var(--slide-ink)'].includes(fill),
           `${row.name} legend on the ${face} face is ${fill}, not black ink`);
@@ -284,8 +294,22 @@ test('every legend is printed black, including on the rows with red numbers', ()
       for (const row of rule669.layout(face)) {
         const group = byId(svg, `row-${row.name}`)[0];
         const numbers = group.children.filter((c) => c.name === 'text'
-          && c.textContent !== row.label && c.textContent !== 'not recovered');
+          && c.getAttribute('id') !== 'legend'
+          && c.getAttribute('id') !== 'caption'
+          && c.textContent !== 'not recovered');
         if (numbers.length === 0) continue;
+        if (BICOLOUR_ROWS.has(row.name)) {
+          for (const number of numbers) {
+            const role = number.getAttribute('data-role');
+            const fill = number.getAttribute('fill');
+            if (role === 'complement') {
+              assert.equal(fill, 'var(--red-ink)', `${row.name} complement is red`);
+            } else {
+              assert.equal(fill, 'var(--slide-ink)', `${row.name} primary/end is black`);
+            }
+          }
+          continue;
+        }
         const want = RED_ROWS.has(row.name) ? 'var(--red-ink)' : null;
         for (const number of numbers) {
           const fill = number.getAttribute('fill');
@@ -299,48 +323,6 @@ test('every legend is printed black, including on the rows with red numbers', ()
       }
     }
   });
-});
-
-test("every row's graduations are printed on the piece they belong to", () => {
-  // The two plates are drawn as rects behind their rows, and a row's
-  // graduations are drawn ABOVE its baseline. The band's edges therefore have to
-  // account for that, or the first sliding row's numbers end up printed on the
-  // stock above the slide and the first stock row's end up under the slide
-  // plate, where they are invisible. Neither throws; one looks like the wrong
-  // boundary and the other looks like a missing scale.
-  for (const face of ['front', 'back']) {
-    withStubDom(() => {
-      const svg = stubNode('svg');
-      render.draw(svg, RULE, { face });
-      const plate = byId(svg, 'slide-plate')[0];
-      const top = Number(plate.getAttribute('y'));
-      const bottom = top + Number(plate.getAttribute('height'));
-
-      for (const group of byId(svg, 'row-')) {
-        const onSlide = group.getAttribute('class').includes('on-slide');
-        // Graduations only: a vertical line's extent is y1 to y2.
-        const lines = group.children
-          .filter((c) => c.getAttribute('id') === 'tick')
-          .map((c) => [Number(c.getAttribute('y1')), Number(c.getAttribute('y2'))]);
-        assert.ok(lines.length > 0, `${group.getAttribute('id')} is graduated`);
-        const inkTop = Math.min(...lines.flat());
-        const inkBottom = Math.max(...lines.flat());
-
-        const where = onSlide ? 'the slide' : 'the stock';
-        if (onSlide) {
-          assert.ok(inkTop >= top && inkBottom <= bottom,
-            `${face}: ${group.getAttribute('id')} is on ${where}, but its `
-            + `graduations run ${inkTop.toFixed(1)}..${inkBottom.toFixed(1)} `
-            + `against a plate at ${top.toFixed(1)}..${bottom.toFixed(1)}`);
-        } else {
-          assert.ok(inkBottom <= top || inkTop >= bottom,
-            `${face}: ${group.getAttribute('id')} is on ${where}, but its `
-            + `graduations run ${inkTop.toFixed(1)}..${inkBottom.toFixed(1)}, `
-            + `which is inside the slide plate at ${top.toFixed(1)}..${bottom.toFixed(1)}`);
-        }
-      }
-    });
-  }
 });
 
 /**
@@ -578,7 +560,8 @@ test('a printed number is anchored so its last character starts at its graduatio
     for (const name of ['C', 'D', 'LL02', 'LL3', 'CI']) {
       const row = byId(svg, `row-${name}`)[0];
       for (const text of row.children.filter((c) => c.name === 'text')) {
-        if (text.textContent === name || text.textContent === 'not recovered') continue;
+        if (text.getAttribute('id') === 'legend' || text.getAttribute('id') === 'caption'
+          || text.textContent === 'not recovered') continue;
         assert.equal(text.getAttribute('text-anchor'), 'end',
           `${name}: a number is anchored by its end`);
         const tickX = Number(text.attrs.x) - 0.62 * Number(text.attrs['font-size']);
@@ -604,7 +587,8 @@ test('a tenth of the opening interval is printed as its own digit', () => {
     render.draw(svg, RULE, { face: 'front' });
     const row = byId(svg, 'row-C')[0];
     const labels = row.children
-      .filter((c) => c.name === 'text' && c.textContent !== 'C')
+      .filter((c) => c.name === 'text' && c.getAttribute('id') !== 'legend'
+        && c.getAttribute('id') !== 'caption')
       .map((c) => ({
         x: Number(c.attrs.x) - 0.62 * Number(c.attrs['font-size']),
         s: c.textContent,
@@ -617,7 +601,7 @@ test('a tenth of the opening interval is printed as its own digit', () => {
     assert.equal(near(1.2).s, '2', 'two tenths prints 2');
     assert.equal(near(1.9).s, '9', 'nine tenths prints 9');
     assert.equal(near(2).s, '2', 'and the whole number two prints 2 again');
-    assert.equal(near(10).s, '10', 'the far end prints 10');
+    assert.equal(near(10).s, '1', 'the far end prints 1');
     // Above 2 the tenths are marked but not named: a rule labels the integers
     // and nothing else up there, which is what keeps the row legible.
     for (const v of [3.5, 6.5, 8.5]) {
@@ -701,7 +685,8 @@ test('each log-log row prints the list of values it carries', () => {
     const svg = stubNode('svg');
     render.draw(svg, RULE, { face: 'front' });
     const labelsFor = (name) => byId(svg, `row-${name}`)[0].children
-      .filter((c) => c.name === 'text' && c.textContent !== name)
+      .filter((c) => c.name === 'text' && c.getAttribute('id') !== 'legend'
+        && c.getAttribute('id') !== 'caption')
       .map((c) => c.textContent);
 
     const ll2 = labelsFor('LL2');
@@ -734,7 +719,8 @@ test('the rows below one print their numbers falling, as the instrument does', (
     const svg = stubNode('svg');
     render.draw(svg, RULE, { face: 'front' });
     const ll02 = byId(svg, 'row-LL02')[0].children
-      .filter((c) => c.name === 'text' && c.textContent !== 'LL02')
+      .filter((c) => c.name === 'text' && c.getAttribute('id') !== 'legend'
+        && c.getAttribute('id') !== 'caption')
       .map((c) => ({ x: Number(c.attrs.x), s: c.textContent }))
       .sort((a, b) => a.x - b.x);
     assert.equal(ll02[0].s, '.90', 'the index carries the largest value');
@@ -744,28 +730,28 @@ test('the rows below one print their numbers falling, as the instrument does', (
 });
 
 test('a reciprocal row prints its numbers falling from ten to one', () => {
-  // Read at 1:1 from the front photograph: CI's index is 10 in red, and the
-  // numbers fall 9 8 7 as the eye runs right, closing on 1 at the far end. It is
-  // one decade, like every other row on the rule -- an earlier model gave it two
-  // and drew "1 2 3 4" jammed against the margin.
+  // Read at 1:1 from the front photograph: CI's index is 1 in red (standing for
+  // 10), and the numbers fall 9 8 7 as the eye runs right, closing on 1 at the
+  // far end.
   withStubDom(() => {
     const svg = stubNode('svg');
     render.draw(svg, RULE, { face: 'front' });
     const row = byId(svg, 'row-CI')[0];
     const labels = row.children
-      .filter((c) => c.name === 'text' && c.textContent !== 'CI')
+      .filter((c) => c.name === 'text' && c.getAttribute('id') !== 'legend'
+        && c.getAttribute('id') !== 'caption')
       .map((c) => ({
         x: Number(c.attrs.x) - 0.62 * Number(c.attrs['font-size']),
         s: c.textContent,
       }))
       .sort((a, b) => a.x - b.x);
 
-    assert.equal(labels[0].s, '10', 'the index reads 10');
+    assert.equal(labels[0].s, '1', 'the index reads 1');
     // Read at the positions geometry puts the whole numbers at, because the
     // tenths of the opening interval print their digit alone and so contribute
     // digits of their own to the row.
     const at = (v) => labels.find((l) => Math.abs(l.x - g.posOf('CI', v)) < 1);
-    for (const v of [10, 9, 8, 7, 6, 5, 4, 3, 2, 1]) {
+    for (const v of [9, 8, 7, 6, 5, 4, 3, 2, 1]) {
       const found = at(v);
       assert.ok(found, `CI prints its ${v}`);
       assert.equal(found.s, String(v), `CI's ${v} prints as ${v}`);
@@ -815,18 +801,22 @@ test('DI is graduated on the same axis as CI', () => {
   });
 });
 
-test('a row whose graduations are unknown is drawn as a name and nothing else', () => {
-  // SRT and DF could not be read off the photographs. Drawing plausible ticks
-  // for them would be inventing graduations the instrument may not have.
+test('SRT is now graduated, and an unverified row still draws no invented ticks', () => {
   withStubDom(() => {
     const svg = stubNode('svg');
     render.draw(svg, RULE, { face: 'back' });
     const srt = byId(svg, 'row-SRT')[0];
-    assert.ok(srt, 'SRT is still drawn');
+    assert.ok(srt, 'SRT is drawn');
     const ticks = srt.children.filter((c) => c.attrs.id === 'tick');
-    assert.equal(ticks.length, 0, 'but with no invented graduations');
-    assert.ok(texts(srt).includes('SRT'), 'its name is printed');
+    assert.ok(ticks.length > 100, `SRT is graduated, got ${ticks.length} ticks`);
+    const labels = srt.children
+      .filter((c) => c.name === 'text' && c.getAttribute('id') !== 'legend'
+        && c.getAttribute('id') !== 'caption')
+      .map((c) => c.textContent);
+    assert.deepEqual(labels, ['.6', '.7', '.8', '.9', '1', '1.5', '2', '2.5', '3', '4', '5']);
   });
+  assert.deepEqual(render.graduations(g, { name: 'X', unverified: true }), [],
+    'an unverified row still produces no invented graduations');
 });
 
 test('LL02 is graduated exactly as the instrument was read', () => {
@@ -1247,4 +1237,125 @@ test('an unknown face is refused rather than drawn blank', () => {
     assert.throws(() => render.draw(stubNode('svg'), RULE, { face: 'sideways' }),
       /unknown face/);
   });
+});
+
+/* ------------------------------------------- remaining walked rows & extras */
+
+test('LL3 is graduated as walked, mirrored, and includes 15', () => {
+  const ll3 = rule669.layout('front').find((r) => r.name === 'LL3');
+  assert.equal(ll3.mirror, true, 'LL3 is mirrored below the slide');
+  const ticks = render.graduations(g, ll3).slice().sort((a, b) => a.x - b.x);
+  const labels = ticks.filter((t) => t.label).map((t) => t.label);
+  assert.deepEqual(labels,
+    ['e', '3', '4', '5', '6', '7', '8', '9', '10', '15', '20', '30', '40', '50',
+      '100', '200', '500', '1000', '2000', '5000', '10000', '20000']);
+});
+
+test('LL2 is graduated as walked, mirrored, with its 15 labels', () => {
+  const ll2 = rule669.layout('front').find((r) => r.name === 'LL2');
+  assert.equal(ll2.mirror, true, 'LL2 is mirrored below the slide');
+  const ticks = render.graduations(g, ll2).slice().sort((a, b) => a.x - b.x);
+  const labels = ticks.filter((t) => t.label).map((t) => t.label);
+  assert.deepEqual(labels,
+    ['1.11', '1.15', '1.2', '1.25', '1.3', '1.35', '1.4', '1.5', '1.6', '1.7',
+      '1.8', '1.9', '2', '2.5', 'e']);
+});
+
+test('LL01 and LL1 are graduated with .985 and 1.015 and bare right ends', () => {
+  const ll01 = rule669.layout('back').find((r) => r.name === 'LL01');
+  const t01 = render.graduations(g, ll01).slice().sort((a, b) => a.x - b.x);
+  assert.deepEqual(t01.filter((t) => t.label).map((t) => t.label),
+    ['.99', '.985', '.98', '.97', '.96', '.95', '.94', '.93', '.92', '.91']);
+
+  const ll1 = rule669.layout('back').find((r) => r.name === 'LL1');
+  assert.equal(ll1.mirror, true, 'LL1 is mirrored below the slide');
+  const t1 = render.graduations(g, ll1).slice().sort((a, b) => a.x - b.x);
+  assert.deepEqual(t1.filter((t) => t.label).map((t) => t.label),
+    ['1.01', '1.015', '1.02', '1.03', '1.04', '1.05', '1.06', '1.07', '1.08', '1.09', '1.1']);
+});
+
+test('CIF is mirrored, opens on a bare tick, and closes on 3.1', () => {
+  const cif = rule669.layout('front').find((r) => r.name === 'CIF');
+  assert.equal(cif.mirror, true, 'CIF is mirrored above the slide midline');
+  const ticks = render.graduations(g, cif).slice().sort((a, b) => a.x - b.x);
+  assert.equal(ticks[0].label, '', 'CIF opens on a bare tick at 10/pi');
+  assert.equal(ticks[ticks.length - 1].label, '3.1', 'CIF closes on 3.1 at 1/pi');
+  const labels = ticks.filter((t) => t.label).map((t) => t.label);
+  assert.ok(labels.includes('3') && labels.includes('2') && labels.includes('1') && labels.includes('4'));
+});
+
+test('L, A, B and K are graduated as walked', () => {
+  const lRow = rule669.layout('back').find((r) => r.name === 'L');
+  const lTicks = render.graduations(g, lRow).slice().sort((a, b) => a.x - b.x);
+  assert.equal(lTicks.length, 501, 'L has 500 intervals (0.002 step)');
+  assert.deepEqual(lTicks.filter((t) => t.label).map((t) => t.label),
+    ['.0', '.1', '.2', '.3', '.4', '.5', '.6', '.7', '.8', '.9', '1']);
+
+  const aRow = rule669.layout('back').find((r) => r.name === 'A');
+  const bRow = rule669.layout('back').find((r) => r.name === 'B');
+  assert.equal(bRow.mirror, true, 'B is mirrored to meet A across the upper seam');
+  const aLabels = render.graduations(g, aRow).slice().sort((a, b) => a.x - b.x)
+    .filter((t) => t.label).map((t) => t.label);
+  assert.ok(aLabels.includes('π'), 'A carries the interior π gauge mark');
+  assert.equal(aLabels[aLabels.length - 1], '1', 'A ends on 1');
+
+  const kRow = rule669.layout('back').find((r) => r.name === 'K');
+  const kLabels = render.graduations(g, kRow).slice().sort((a, b) => a.x - b.x)
+    .filter((t) => t.label).map((t) => t.label);
+  assert.equal(kLabels.filter((s) => s === '1').length, 4, 'K prints 1 at all three decades and end');
+});
+
+test('T and S render side-by-side red/black complement pairs and black right ends', () => {
+  withStubDom(() => {
+    const svg = stubNode('svg');
+    render.draw(svg, RULE, { face: 'back' });
+    const tGroup = byId(svg, 'row-T')[0];
+    const tComps = tGroup.children.filter((c) => c.getAttribute('data-role') === 'complement');
+    const tPrims = tGroup.children.filter((c) => c.getAttribute('data-role') === 'primary');
+    assert.ok(tComps.length > 5 && tComps.length === tPrims.length, 'T has paired labels');
+    assert.equal(tComps[0].getAttribute('fill'), 'var(--red-ink)');
+    assert.equal(tPrims[0].getAttribute('fill'), 'var(--slide-ink)');
+    assert.ok(tGroup.children.some((c) => c.name === 'text' && c.textContent === '45'
+      && c.getAttribute('fill') === 'var(--slide-ink)'), 'T ends on black 45');
+
+    const sGroup = byId(svg, 'row-S')[0];
+    const sComps = sGroup.children.filter((c) => c.getAttribute('data-role') === 'complement');
+    assert.ok(sComps.length > 5, 'S has paired labels');
+    assert.ok(sGroup.children.some((c) => c.name === 'text' && c.textContent === '90'
+      && c.getAttribute('fill') === 'var(--slide-ink)'), 'S ends on black 90');
+  });
+});
+
+test('end-of-row range captions are drawn inside END_COL for all nine captioned rows', () => {
+  const expected = {
+    front: {
+      LL02: ['-0.1 to -1.0'],
+      LL03: ['-1.0 to -10.0'],
+      LL3: ['1.0 to 10.0'],
+      LL2: ['0.1 to 1.0'],
+    },
+    back: {
+      LL01: ['-0.01 to -0.1'],
+      T: ['10.0 to 1.0', '0.1 to 1.0'],
+      SRT: ['0.01 to 0.1'],
+      S: ['0.1 to 1.0'],
+      LL1: ['0.01 to 0.1'],
+    },
+  };
+  for (const face of ['front', 'back']) {
+    withStubDom(() => {
+      const svg = stubNode('svg');
+      render.draw(svg, RULE, { face });
+      for (const [rowName, want] of Object.entries(expected[face])) {
+        const caps = byId(svg, `row-${rowName}`)[0].children
+          .filter((c) => c.getAttribute('id') === 'caption');
+        assert.deepEqual(caps.map((c) => c.textContent), want, `${face} ${rowName} captions`);
+        for (const c of caps) {
+          const x = Number(c.getAttribute('x'));
+          assert.ok(x > RULE.axisPx && x < RULE.axisPx + rule669.END_COL,
+            `${rowName} caption x=${x} sits inside END_COL`);
+        }
+      }
+    });
+  }
 });

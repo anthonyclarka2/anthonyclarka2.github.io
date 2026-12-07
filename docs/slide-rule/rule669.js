@@ -107,7 +107,7 @@
    * are exact.
    */
   const LL_MARKS = {
-    LL01: [{ run: [0.98, 0.91, 0.01] }],
+    LL01: [0.985, { run: [0.98, 0.91, 0.01] }],
     // .90 down to .80 every two hundredths, then .80 down to .40 every five
     // hundredths. The row's own ends are named separately, in LL_ENDS.
     LL02: [{ run: [0.90, 0.80, 0.02] }, { run: [0.80, 0.40, 0.05] }],
@@ -116,12 +116,12 @@
     // thousandth -- which are NOT evenly spaced, which is why they are named.
     LL03: [{ run: [0.35, 0.10, 0.05] }, { run: [0.05, 0.01, 0.01] },
       0.005, 0.002, 0.001, 0.0005, 0.0002, 0.0001],
-    LL1: [{ run: [1.02, 1.10, 0.01] }],
-    LL2: [{ run: [1.11, 1.30, 0.01] }, { run: [1.32, 2.00, 0.02] }, { run: [2.05, 2.60, 0.05] }],
+    LL1: [1.015, { run: [1.02, 1.10, 0.01] }],
+    LL2: [1.11, 1.15, 1.2, 1.25, 1.3, 1.35, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2, 2.5],
     // Not a run above a hundred: the instrument thins its labels to the same
     // 1-2-5 series the graduations themselves are spaced on, so 100 200 500
     // 1000 2000 5000 10000 20000 is what is printed.
-    LL3: [{ run: [3, 10, 1] }, { run: [20, 50, 10] },
+    LL3: [{ run: [3, 10, 1] }, 15, { run: [20, 50, 10] },
       100, 200, 500, 1000, 2000, 5000, 10000, 20000],
   };
 
@@ -186,6 +186,42 @@
       { from: 0.0002, to: 0.0001, step: 0.00001, medium: 0.00005, long: 0.0001 },
       { from: 0.00009, to: 0.00005, step: 0.00001, medium: 0.00005 },
     ],
+    LL01: [
+      { from: 0.9898, to: 0.9800, step: 0.0002, medium: 0.001, long: 0.005 },
+      { from: 0.9800, to: 0.9500, step: 0.0005, medium: 0.001, long: 0.005 },
+      { from: 0.9500, to: 0.9050, step: 0.001, medium: 0.005, long: 0.01 },
+    ],
+    LL1: [
+      { from: 1.0102, to: 1.0200, step: 0.0002, medium: 0.001, long: 0.005 },
+      { from: 1.0200, to: 1.0500, step: 0.0005, medium: 0.001, long: 0.005 },
+      { from: 1.0500, to: 1.1050, step: 0.001, medium: 0.005, long: 0.01 },
+    ],
+    LL2: [
+      { from: 1.106, to: 1.110, step: 0.001, long: 0.01 },
+      { from: 1.110, to: 1.200, step: 0.001, medium: 0.005, long: 0.01 },
+      { from: 1.200, to: 1.400, step: 0.002, medium: 0.01, long: 0.05 },
+      { from: 1.400, to: 1.800, step: 0.005, medium: 0.01, long: 0.05 },
+      { from: 1.800, to: 2.000, step: 0.01, medium: 0.05, long: 0.1 },
+      { from: 2.000, to: 2.500, step: 0.02, medium: 0.1, long: 0.5 },
+      { from: 2.500, to: 2.700, step: 0.02, medium: 0.1 },
+    ],
+    LL3: [
+      { from: 2.72, to: 3.00, step: 0.02, medium: 0.1, long: 1 },
+      { from: 3.00, to: 4.00, step: 0.02, medium: 0.1, long: 0.5 },
+      { from: 4.00, to: 6.00, step: 0.05, medium: 0.1, long: 0.5 },
+      { from: 6.00, to: 10.0, step: 0.1, medium: 0.5, long: 1 },
+      { from: 10.0, to: 15.0, step: 0.2, medium: 1, long: 5 },
+      { from: 15.0, to: 30.0, step: 0.5, medium: 1, long: 5 },
+      { from: 30.0, to: 50.0, step: 1, medium: 5, long: 10 },
+      { from: 50.0, to: 100, step: 5, medium: 10, long: 50 },
+      { from: 100, to: 200, step: 10, medium: 50, long: 100 },
+      { from: 200, to: 500, step: 20, medium: 100, long: 500 },
+      { from: 500, to: 1000, step: 50, medium: 100, long: 500 },
+      { from: 1000, to: 2000, step: 100, medium: 500, long: 1000 },
+      { from: 2000, to: 5000, step: 500, medium: 1000, long: 5000 },
+      { from: 5000, to: 10000, step: 1000, long: 5000 },
+      { from: 10000, to: 20000, step: 2000, long: 10000 },
+    ],
   };
 
   /*
@@ -203,15 +239,15 @@
    * e^-0.1 and the first number it prints is `.90`, one step in.
    */
   const LL_ENDS = {
-    LL01: [[Math.exp(-0.01), '.99'], [Math.exp(-0.1), '.90']],
+    LL01: [[Math.exp(-0.01), '.99', 0]],
     LL02: [[Math.exp(-1), '1/e']],
     // The row opens on a MEDIUM tick carrying the printed name, not a long one.
     // Its foot carries no name at all: the last number the instrument prints on
     // this row is `.0001`, and the long tick past it is bare.
     LL03: [[Math.exp(-1), '1/e', 1]],
-    LL1: [[Math.exp(0.01), '1.01']],
-    LL2: [[Math.E, 'e']],
-    LL3: [[Math.E, 'e']],
+    LL1: [[Math.exp(0.01), '1.01', 0]],
+    LL2: [[Math.E, 'e', 0]],
+    LL3: [[Math.E, 'e', 0]],
   };
 
   /**
@@ -258,6 +294,89 @@
 
   const FOLD_ENDS = [[Math.PI, 'π', 0], [Math.PI * 10, 'π', 0]];
 
+  /* C and D: one decade of log10(v), tenths of the opening interval printed
+     smaller in the instrument's convention, ending on `1` at the far index. */
+  const C_REGIONS = [
+    { from: 1, to: 2, step: 0.01, medium: 0.05, long: 0.1, small: true },
+    { from: 2, to: 4, step: 0.02, medium: 0.1, long: 0.5 },
+    { from: 4, to: 10, step: 0.05, medium: 0.1, long: 0.5 },
+  ];
+  const C_MARKS = [{ run: [1.1, 1.9, 0.1] }, { run: [2, 9, 1] }];
+  const C_ENDS = [[1, '1', 0], [10, '1', 0]];
+
+  /* CI and DI: descending reciprocal, `1` at both ends. */
+  const CI_REGIONS = [
+    { from: 10, to: 4, step: 0.05, medium: 0.1, long: 0.5 },
+    { from: 4, to: 2, step: 0.02, medium: 0.1, long: 0.5 },
+    { from: 2, to: 1, step: 0.01, medium: 0.05, long: 0.1, small: true },
+  ];
+  const CI_MARKS = [{ run: [9, 2, 1] }, { run: [1.9, 1.1, 0.1] }];
+  const CI_ENDS = [[10, '1', 0], [1, '1', 0]];
+
+  /* CIF: folded reciprocal, bare tick at 10/π, closing on `3.1` at 1/π. */
+  const CIF_REGIONS = [
+    { from: 3.18, to: 3.00, step: 0.02, medium: 0.1, long: 1 },
+    { from: 3.00, to: 2.00, step: 0.02, medium: 0.1, long: 0.5 },
+    { from: 2.00, to: 1.00, step: 0.01, medium: 0.05, long: 0.1, small: true },
+    { from: 1.00, to: 0.40, step: 0.005, medium: 0.01, long: 0.05 },
+    { from: 0.40, to: 0.32, step: 0.002, medium: 0.01, long: 0.05 },
+  ];
+  const CIF_MARKS = [3, 2, { run: [1.9, 1.1, 0.1] }, 1, { run: [0.9, 0.4, 0.1] }];
+  const CIF_ENDS = [[1 / Math.PI, '3.1', 0]];
+
+  /* L: linear 0 to 1 in 0.002 steps, .0 .1 ... .9 1. */
+  const L_REGIONS = [{ from: 0, to: 1, step: 0.002, medium: 0.01, long: 0.05 }];
+  const L_MARKS = [{ run: [0.1, 0.9, 0.1] }];
+  const L_ENDS = [[0, '.0', 0], [1, '1', 0]];
+
+  /* A and B: two decades of log10(v), with an interior π gauge mark. */
+  const A_REGIONS = [1, 10].flatMap((d) => [
+    { from: 1 * d, to: 2 * d, step: 0.02 * d, medium: 0.1 * d, long: 0.5 * d },
+    { from: 2 * d, to: 5 * d, step: 0.05 * d, medium: 0.1 * d, long: 0.5 * d },
+    { from: 5 * d, to: 10 * d, step: 0.1 * d, medium: 0.5 * d, long: 1 * d },
+  ]);
+  const A_MARKS = [{ run: [1, 9, 1] }, { run: [10, 90, 10] }, 100];
+  const A_ENDS = [[Math.PI, 'π', 0]];
+
+  /* K: three decades of log10(v). */
+  const K_REGIONS = [1, 10, 100].flatMap((d) => [
+    { from: 1 * d, to: 3 * d, step: 0.05 * d, medium: 0.1 * d, long: 0.5 * d },
+    { from: 3 * d, to: 6 * d, step: 0.1 * d, medium: 0.5 * d, long: 1 * d },
+    { from: 6 * d, to: 10 * d, step: 0.2 * d, long: 1 * d },
+  ]);
+  const K_MARKS = [{ run: [1, 9, 1] }, { run: [10, 90, 10] }, { run: [100, 900, 100] }, 1000];
+
+  /* SRT: small angles 0.01 to 0.1 radians (~0.573° to ~5.730°). */
+  const SRT_REGIONS = [
+    { from: 0.58, to: 0.60, step: 0.01, long: 0.1 },
+    { from: 0.60, to: 1.00, step: 0.01, medium: 0.05, long: 0.1 },
+    { from: 1.00, to: 2.00, step: 0.02, medium: 0.1, long: 0.5 },
+    { from: 2.00, to: 5.00, step: 0.05, medium: 0.1, long: 0.5 },
+    { from: 5.00, to: 5.70, step: 0.05, medium: 0.1, long: 0.5 },
+  ];
+  const SRT_MARKS = [0.6, 0.7, 0.8, 0.9, 1, 1.5, 2, 2.5, 3, 4, 5];
+
+  /* T: tangent 5.71° to 45° with red/black complement pairs and black 45. */
+  const T_REGIONS = [
+    { from: 5.8, to: 6.0, step: 0.1, long: 1 },
+    { from: 6, to: 20, step: 0.1, medium: 0.5, long: 1 },
+    { from: 20, to: 45, step: 0.2, medium: 1, long: 5 },
+  ];
+  const T_PAIRS = [{ run: [6, 20, 1] }, { run: [25, 40, 5] }];
+  const T_ENDS = [[45, '45', 0]];
+
+  /* S: sine 5.74° to 90° with red/black complement pairs and black 90. */
+  const S_REGIONS = [
+    { from: 5.8, to: 6.0, step: 0.1, long: 1 },
+    { from: 6, to: 20, step: 0.1, medium: 0.5, long: 1 },
+    { from: 20, to: 30, step: 0.2, medium: 1, long: 5 },
+    { from: 30, to: 60, step: 0.5, medium: 1, long: 5 },
+    { from: 60, to: 80, step: 1, medium: 5, long: 10 },
+    { from: 80, to: 90, step: 5, long: 10 },
+  ];
+  const S_PAIRS = [{ run: [6, 20, 1] }, 25, 30, 40, 50, 60, 70];
+  const S_ENDS = [[90, '90', 0]];
+
   /**
    * Front face, top to bottom: ten rows.
    *
@@ -279,8 +398,16 @@
    * D and the log-log rows are printed.
    */
   const FRONT = [
-    { name: 'LL02', label: 'LL02', scale: 'LL02', red: true, regions: LL_REGIONS.LL02, marks: LL_MARKS.LL02, ends: LL_ENDS.LL02 },
-    { name: 'LL03', label: 'LL03', scale: 'LL03', red: true, regions: LL_REGIONS.LL03, marks: LL_MARKS.LL03, ends: LL_ENDS.LL03 },
+    {
+      name: 'LL02', label: 'LL02', scale: 'LL02', red: true,
+      regions: LL_REGIONS.LL02, marks: LL_MARKS.LL02, ends: LL_ENDS.LL02,
+      caption: [{ text: '-0.1 to -1.0' }],
+    },
+    {
+      name: 'LL03', label: 'LL03', scale: 'LL03', red: true,
+      regions: LL_REGIONS.LL03, marks: LL_MARKS.LL03, ends: LL_ENDS.LL03,
+      caption: [{ text: '-1.0 to -10.0' }],
+    },
     {
       name: 'DF', label: 'DF', scale: 'DF', numbers: 'centred',
       regions: FOLD_REGIONS, marks: FOLD_MARKS, ends: FOLD_ENDS,
@@ -289,33 +416,90 @@
       name: 'CF', label: 'CF', scale: 'CF', numbers: 'centred', mirror: true,
       regions: FOLD_REGIONS, marks: FOLD_MARKS, ends: FOLD_ENDS,
     },
-    { name: 'CIF', label: 'CIF', scale: 'CIF', red: true },
-    { name: 'CI', label: 'CI', scale: 'CI', red: true },
-    { name: 'C', label: 'C', scale: 'C' },
-    { name: 'D', label: 'D', scale: 'D' },
-    { name: 'LL3', label: 'LL3', scale: 'LL3', marks: LL_MARKS.LL3, ends: LL_ENDS.LL3 },
-    { name: 'LL2', label: 'LL2', scale: 'LL2', marks: LL_MARKS.LL2, ends: LL_ENDS.LL2 },
+    {
+      name: 'CIF', label: 'CIF', scale: 'CIF', red: true, mirror: true,
+      regions: CIF_REGIONS, marks: CIF_MARKS, ends: CIF_ENDS,
+    },
+    {
+      name: 'CI', label: 'CI', scale: 'CI', red: true,
+      regions: CI_REGIONS, marks: CI_MARKS, ends: CI_ENDS,
+    },
+    {
+      name: 'C', label: 'C', scale: 'C',
+      regions: C_REGIONS, marks: C_MARKS, ends: C_ENDS,
+    },
+    {
+      name: 'D', label: 'D', scale: 'D', mirror: true,
+      regions: C_REGIONS, marks: C_MARKS, ends: C_ENDS,
+    },
+    {
+      name: 'LL3', label: 'LL3', scale: 'LL3', mirror: true,
+      regions: LL_REGIONS.LL3, marks: LL_MARKS.LL3, ends: LL_ENDS.LL3,
+      caption: [{ text: '1.0 to 10.0' }],
+    },
+    {
+      name: 'LL2', label: 'LL2', scale: 'LL2', mirror: true,
+      regions: LL_REGIONS.LL2, marks: LL_MARKS.LL2, ends: LL_ENDS.LL2,
+      caption: [{ text: '0.1 to 1.0' }],
+    },
   ];
 
   /**
    * Back face, top to bottom: eleven rows.
    *
    * The trig rows appear here and nowhere else, which is why the app switches
-   * faces to do trigonometry at all. `SRT` is the one row whose graduations are
-   * still not recovered from a photograph.
+   * faces to do trigonometry at all.
    */
   const BACK = [
-    { name: 'LL01', label: 'LL01', scale: 'LL01', red: true, marks: LL_MARKS.LL01, ends: LL_ENDS.LL01 },
-    { name: 'L', label: 'L', scale: 'L' },
-    { name: 'K', label: 'K', scale: 'K' },
-    { name: 'A', label: 'A', scale: 'A' },
-    { name: 'B', label: 'B', scale: 'B' },
-    { name: 'T', label: 'T', scale: 'T', red: true },
-    { name: 'SRT', label: 'SRT', unverified: true },
-    { name: 'S', label: 'S', scale: 'S', red: true },
-    { name: 'D', label: 'D', scale: 'D' },
-    { name: 'DI', label: 'DI', scale: 'DI', red: true },
-    { name: 'LL1', label: 'LL1', scale: 'LL1', marks: LL_MARKS.LL1, ends: LL_ENDS.LL1 },
+    {
+      name: 'LL01', label: 'LL01', scale: 'LL01', red: true,
+      regions: LL_REGIONS.LL01, marks: LL_MARKS.LL01, ends: LL_ENDS.LL01,
+      caption: [{ text: '-0.01 to -0.1' }],
+    },
+    {
+      name: 'L', label: 'L', scale: 'L', numbers: 'centred', minDigits: 1,
+      regions: L_REGIONS, marks: L_MARKS, ends: L_ENDS,
+    },
+    {
+      name: 'K', label: 'K', scale: 'K', numbers: 'centred',
+      regions: K_REGIONS, marks: K_MARKS,
+    },
+    {
+      name: 'A', label: 'A', scale: 'A', numbers: 'centred',
+      regions: A_REGIONS, marks: A_MARKS, ends: A_ENDS,
+    },
+    {
+      name: 'B', label: 'B', scale: 'B', numbers: 'centred', mirror: true,
+      regions: A_REGIONS, marks: A_MARKS, ends: A_ENDS,
+    },
+    {
+      name: 'T', label: 'T', scale: 'T', numbers: 'centred',
+      regions: T_REGIONS, pairs: T_PAIRS, ends: T_ENDS,
+      caption: [{ text: '10.0 to 1.0', red: true }, { text: '0.1 to 1.0' }],
+    },
+    {
+      name: 'SRT', label: 'SRT', scale: 'SRT', numbers: 'centred', minDigits: 1,
+      regions: SRT_REGIONS, marks: SRT_MARKS,
+      caption: [{ text: '0.01 to 0.1' }],
+    },
+    {
+      name: 'S', label: 'S', scale: 'S', numbers: 'centred',
+      regions: S_REGIONS, pairs: S_PAIRS, ends: S_ENDS,
+      caption: [{ text: '0.1 to 1.0' }],
+    },
+    {
+      name: 'D', label: 'D', scale: 'D', mirror: true,
+      regions: C_REGIONS, marks: C_MARKS, ends: C_ENDS,
+    },
+    {
+      name: 'DI', label: 'DI', scale: 'DI', red: true, mirror: true,
+      regions: CI_REGIONS, marks: CI_MARKS, ends: CI_ENDS,
+    },
+    {
+      name: 'LL1', label: 'LL1', scale: 'LL1', mirror: true,
+      regions: LL_REGIONS.LL1, marks: LL_MARKS.LL1, ends: LL_ENDS.LL1,
+      caption: [{ text: '0.01 to 0.1' }],
+    },
   ];
 
   /**
