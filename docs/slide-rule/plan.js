@@ -51,6 +51,8 @@
       reading: null,
       error: null,
       operation: null,
+      scales: [],
+      readScale: null,
     }, extra || {});
   }
 
@@ -67,6 +69,8 @@
       reading: null,
       error: null,
       operation: null,
+      scales: [],
+      readScale: null,
     }, extra || {});
   }
 
@@ -211,6 +215,8 @@
 
     return supported({
       operation: 'multiply',
+      scales: ['C', 'D'],
+      readScale: 'D',
       steps,
       log: [
         decimalsNote(nx, ny),
@@ -298,6 +304,8 @@
 
     return supported({
       operation: 'divide',
+      scales: ['C', 'D'],
+      readScale: 'D',
       steps,
       log: [
         decimalsNote(na, nb),
@@ -343,6 +351,8 @@
       }
       return supported({
         operation: 'power',
+        scales: recip.scales && recip.scales.length ? recip.scales : ['C', 'D'],
+        readScale: 'D',
         steps: recip.steps.concat([{
           target: 'cursor',
           to: pos,
@@ -443,6 +453,8 @@
 
       return supported({
         operation: isRoot ? 'root' : 'power',
+        scales: [cursorScale, readScale],
+        readScale,
         steps,
         log: [
           isRoot
@@ -533,6 +545,8 @@
           // Still return the true value, but do not claim the rule performed it.
           return supported({
             operation: 'power',
+            scales: ['C', 'D'],
+            readScale: 'D',
             steps: st,
             log: [`Raise ${fmt(base)} to ${exponent} by repeated multiplication.`,
               `Result ${fmt(value)}, though the rule runs out of scale part way.`],
@@ -545,6 +559,8 @@
 
         return supported({
           operation: 'power',
+          scales: ['C', 'D'],
+          readScale: 'D',
           steps: st,
           log: [`Raise ${fmt(base)} to ${exponent} by repeated multiplication.`,
             `Result ${fmt(value)}.`],
@@ -643,6 +659,8 @@
 
     return supported({
       operation: name,
+      scales: [scale, 'D'],
+      readScale: 'D',
       steps,
       log: [name === 'cos'
         ? `Read cos(${fmt(Math.abs(degrees))}) as sin of ${fmt(onScale)} degrees.`
@@ -708,6 +726,8 @@
             : [];
           return supported({
             operation: node.source,
+            scales: ['D', 'L'],
+            readScale: 'L',
             steps,
             log: [steps[0].say, steps[1].say],
             notes,

@@ -270,3 +270,20 @@ test('the rule\'s aspect is its own, not the viewport\'s', () => {
   assert.ok(Math.abs(ruleAspect(rule) - 2.9627659574468085) < 1e-12);
   assert.ok(ruleAspect({ width: 200, height: 100 }) === 2);
 });
+
+test('withFocus({ y }) centres the window vertically and clamps to the rule', () => {
+  const c = cam();
+  // At zoom 3, h = 400 / (1240/430) = 138.709677...
+  const winMid = c.withFocus(620, { y: 215 }).window();
+  close(winMid.y + winMid.h / 2, 215, 'y centred on 215');
+
+  // Near top clamps to 0; near bottom clamps to rule.height - h.
+  close(c.withFocus(620, { y: 10 }).window().y, 0, 'top clamps to 0');
+  const winBot = c.withFocus(620, { y: 420 }).window();
+  close(winBot.y + winBot.h, RULE.height, 'bottom clamps to rule.height');
+
+  // Omitting y keeps y = 0; withZoom preserves focusY.
+  close(c.withFocus(620).window().y, 0, 'omitted y defaults to 0');
+  const zoomed = c.withFocus(620, { y: 300 }).withZoom(6).window();
+  close(zoomed.y + zoomed.h / 2, 300, 'withZoom preserves focusY');
+});

@@ -247,3 +247,22 @@ test('subtraction is likewise refused', () => {
   assert.equal(p.supported, false);
   assert.ok(p.notes.some((n) => /subtract|-/i.test(n)), `mentions subtraction, got ${JSON.stringify(p.notes)}`);
 });
+
+test('plans report the active scales and the scale where the answer is read', () => {
+  const cases = [
+    ['2.5 * 3.7', ['C', 'D'], 'D'],
+    ['144 / 12', ['C', 'D'], 'D'],
+    ['7 ^ 2', ['D', 'A'], 'A'],
+    ['sqrt(144)', ['A', 'D'], 'D'],
+    ['7 ^ 3', ['D', 'K'], 'K'],
+    ['cbrt(250)', ['K', 'D'], 'D'],
+    ['sin(30)', ['S', 'D'], 'D'],
+    ['tan(45)', ['T', 'D'], 'D'],
+    ['log10(20)', ['D', 'L'], 'L'],
+  ];
+  for (const [expr, scales, readScale] of cases) {
+    const p = run(expr);
+    assert.deepEqual(p.scales, scales, `${expr} scales`);
+    assert.equal(p.readScale, readScale, `${expr} readScale`);
+  }
+});

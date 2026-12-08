@@ -1402,3 +1402,62 @@ test('scale numbers sit clear of graduation ticks and inside their own row', () 
     });
   }
 });
+
+test('cursor elements use reduced opacity so underlying numbers stay legible', () => {
+  withStubDom(() => {
+    const svg = stubNode('svg');
+    render.draw(svg, RULE, { face: 'front' });
+    const glass = byId(svg, 'cursor-glass')[0];
+    assert.ok(Number(glass.getAttribute('stroke-opacity')) <= 0.5, 'glass border is translucent');
+    const screws = byId(svg, 'cursor-screw');
+    for (const s of screws) {
+      assert.ok(Number(s.getAttribute('opacity')) <= 0.5, 'cursor screws are translucent');
+    }
+    const spot = byId(svg, 'reading-spot')[0];
+    assert.ok(spot, 'reading spot indicator is drawn inside cursor');
+  });
+});
+
+test('highlight marks active rows, answer row, and reading spot position', () => {
+  const withClasses = (node) => {
+    const set = new Set();
+    node.classList = {
+      toggle(cls, force) {
+        if (force === undefined) {
+          if (set.has(cls)) set.delete(cls); else set.add(cls);
+        } else if (force) set.add(cls);
+        else set.delete(cls);
+      },
+      contains(cls) { return set.has(cls); },
+    };
+    for (const c of node.children || []) withClasses(c);
+  };
+  withStubDom(() => {
+    const svg = stubNode('svg');
+    const parts = render.draw(svg, RULE, { face: 'front' });
+    withClasses(svg);
+
+    render.highlight(parts, { active: ['C', 'D'], answer: 'D', showSpot: true });
+    assert.equal(svg.classList.contains('has-active'), true);
+    assert.equal(parts.rowGroups.get('C').classList.contains('is-active'), true);
+    assert.equal(parts.rowGroups.get('D').classList.contains('is-answer'), true);
+    assert.equal(parts.rowGroups.get('LL02').classList.contains('is-active'), false);
+    assert.equal(parts.spot.classList.contains('on'), true);
+
+    const dRow = parts.rows.find((r) => r.name === 'D');
+    assert.equal(parts.spot.getAttribute('cy'), (dRow.y - dRow.height / 2).toFixed(1));
+  });
+});
+
+test('minimap viewport updates x, y, width, and height in move()', () => {
+  withStubDom(() => {
+    const svg = stubNode('svg');
+    const parts = render.draw(svg, RULE, { face: 'front', minimap: true });
+    render.move(parts, 100, 300, { x: 25, y: 80, w: 600, h: 110 });
+    const vp = byId(svg, 'minimap-viewport')[0];
+    assert.equal(vp.getAttribute('x'), '25');
+    assert.equal(vp.getAttribute('y'), '80');
+    assert.equal(vp.getAttribute('width'), '600');
+    assert.equal(vp.getAttribute('height'), '110');
+  });
+});

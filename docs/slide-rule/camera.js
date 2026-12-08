@@ -73,7 +73,7 @@
      * @param {number} focus rule x the main view is centred on
      * @param {number} nextZoom rule units per screen pixel
      */
-    function make(focus, nextZoom) {
+    function make(focus, nextZoom, focusY) {
       // The window spans the same fraction of the rule's width as the viewport
       // does of itself, and its HEIGHT is scaled to match, so the graduations
       // keep their true spacing rather than being stretched to fill the element.
@@ -96,6 +96,7 @@
         viewport,
         zoom: nextZoom,
         focus,
+        focusY,
         scale: 1 / nextZoom,
         windowWidth,
         windowHeight,
@@ -103,9 +104,12 @@
 
       return {
         window: () => windowOf(state),
-        withFocus: (ruleX, opts) =>
-          make(ruleX, opts && opts.zoom !== undefined ? opts.zoom : state.zoom),
-        withZoom: (nextZoom) => make(state.focus, nextZoom),
+        withFocus: (ruleX, opts) => make(
+          ruleX,
+          opts && opts.zoom !== undefined ? opts.zoom : state.zoom,
+          opts && opts.y !== undefined ? opts.y : state.focusY,
+        ),
+        withZoom: (nextZoom) => make(state.focus, nextZoom, state.focusY),
         overview: () => ({ x: 0, y: 0, w: rule.width, h: rule.height }),
         minimapWindow: () => ({ x: 0, y: 0, w: rule.width, h: rule.height }),
         ruleToScreen: (ruleX, screenWidthPx) =>
@@ -132,19 +136,22 @@
      */
     function windowOf(state) {
       const { windowWidth: w, windowHeight: h } = state;
+      const y = (state.focusY === undefined || h >= rule.height)
+        ? 0
+        : Math.min(Math.max(state.focusY - h / 2, 0), rule.height - h);
       if (w >= rule.width) {
-        return { x: rule.width / 2 - w / 2, y: 0, w, h };
+        return { x: rule.width / 2 - w / 2, y, w, h };
       }
       const centred = state.focus - w / 2;
       return {
         x: Math.min(Math.max(centred, 0), rule.width - w),
-        y: 0,
+        y,
         w,
         h,
       };
     }
 
-    return make(defaultFocus, zoom);
+    return make(defaultFocus, zoom, options.focusY);
   }
 
   /**

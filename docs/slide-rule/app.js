@@ -55,7 +55,7 @@
    * showing roughly a third of it, which is where the fine graduations between
    * the labelled ones become readable -- the reason the view zooms at all.
    */
-  const CLOSE_FACTOR = 3;
+  const CLOSE_FACTOR = 2.5;
 
   /* How large each view draws the rule, in screen pixels per rule unit.
      Both are fixed numbers rather than fractions of the container, which is the
@@ -123,6 +123,7 @@
 
   /** Which scales the plan actually reads, for the highlight. */
   function scalesUsed(p) {
+    if (p && p.scales && p.scales.length) return p.scales;
     switch (p.operation) {
       case 'multiply': return ['C', 'D'];
       case 'divide': return ['C', 'D'];
@@ -133,6 +134,25 @@
       case 'ln': case 'log10': case 'log': return ['L', 'D'];
       default: return [];
     }
+  }
+
+  function answerScale(p) {
+    return (p && p.readScale) || null;
+  }
+
+  function activeFrame(p) {
+    const needed = scalesUsed(p);
+    const rows = rule669.layout(face).filter((r) => needed.includes(r.name));
+    if (!rows.length) {
+      return { focusY: rule669.height() / 2, factor: 1.5 };
+    }
+    const top = Math.min(...rows.map((r) => r.y - r.height));
+    const bottom = Math.max(...rows.map((r) => r.y));
+    const focusY = (top + bottom) / 2;
+    const spanH = (bottom - top) + rows[0].height * 1.4;
+    const factor = Math.max(1, Math.min(CLOSE_FACTOR,
+      rule669.height() / Math.min(spanH, rule669.height())));
+    return { focusY, factor };
   }
 
   /** Projected scale in use, drawn in its own row on the slide. */
@@ -236,11 +256,16 @@
     parts = render.draw(svg, RULE, { face });
     miniParts = render.draw($('minimap'), RULE, { face, minimap: true });
 
-    buildCamera('overview', RULE.axisPx / 2);
+    buildCamera('overview', RULE.axisPx / 2 + originShift);
     applyViewBox();
 
     render.move(parts, 0, 0);
-    render.move(miniParts, 0, 0, cam.overview());
+    render.move(miniParts, 0, 0, viewWindow());
+    render.highlight(parts, {
+      active: needed,
+      answer: answerScale(p),
+      showSpot: false,
+    });
 
     // Said plainly rather than turning the rule back: the reader chose a face,
     // and if the calculation needs a scale that is not printed there, the
@@ -385,25 +410,48 @@
     $('play').textContent = 'Play';
   }
 
+  function viewWindow() {
+    const w = cam.window();
+    return { x: w.x - originShift, y: w.y, w: w.w, h: w.h };
+  }
+
+  function scrollToFocus(cursorAxisX) {
+    const wrap = svg.parentElement;
+    if (!wrap || !svg.clientWidth || wrap.clientWidth >= svg.clientWidth) return;
+    const vw = viewWindow();
+    if (!(vw.w > 0)) return;
+    const focusFrac = (cursorAxisX - vw.x) / vw.w;
+    const cursorPx = focusFrac * svg.clientWidth;
+    const maxScroll = Math.max(0, svg.clientWidth - wrap.clientWidth);
+    wrap.scrollLeft = Math.max(0, Math.min(maxScroll, cursorPx - wrap.clientWidth / 2));
+  }
+
+  function applyState(state, t, showSpot) {
+    render.move(parts, state.slide, state.cursor);
+    const vp = viewportSize();
+    const far = zoomFor('overview', vp);
+    const frameInfo = activeFrame(current);
+    const near = far * frameInfo.factor;
+    const zoom = far + (near - far) * easeInOutCubic(Math.min(t / 0.7, 1));
+    if (cam) {
+      cam = cam.withFocus(state.cursor + originShift, { zoom, y: frameInfo.focusY });
+      applyViewBox();
+      scrollToFocus(state.cursor);
+    }
+    if (miniParts) render.move(miniParts, state.slide, state.cursor, cam ? viewWindow() : null);
+    render.highlight(parts, {
+      active: scalesUsed(current),
+      answer: answerScale(current),
+      showSpot: !!showSpot,
+    });
+  }
+
   function frame(now) {
     if (!playing || !tween) return;
     const elapsed = now - startedAt;
     const state = tween.stateAt(elapsed);
-    render.move(parts, state.slide, state.cursor);
-
-    // The main view follows the reading. While the slide is moving the camera
-    // eases in so the graduations being set are legible; once it settles the
-    // view pulls back to show the answer in context. Both are driven from the
-    // same clock as the rule itself, so the zoom cannot lag or race the motion.
     const t = tween.totalMs > 0 ? Math.min(elapsed / tween.totalMs, 1) : 1;
-    const vp = viewportSize();
-    const far = zoomFor('overview', vp);
-    const near = zoomFor('close', vp);
-    const zoom = far + (near - far) * easeInOutCubic(Math.min(t / 0.7, 1));
-    cam = cam.withFocus(state.cursor, { zoom });
-    applyViewBox();
-
-    render.move(miniParts, state.slide, state.cursor, cam.window());
+    applyState(state, t, elapsed >= tween.totalMs);
 
     const step = Math.floor(tween.progressAt(elapsed));
     markStep(step);
@@ -419,9 +467,9 @@
   /** Push the camera's window onto the main viewBox. */
   function applyViewBox() {
     if (!cam) return;
-    const w = cam.window();
+    const w = viewWindow();
     svg.setAttribute('viewBox',
-      `${(w.x - originShift).toFixed(1)} ${w.y.toFixed(1)} ${w.w.toFixed(1)} ${w.h.toFixed(1)}`);
+      `${w.x.toFixed(1)} ${w.y.toFixed(1)} ${w.w.toFixed(1)} ${w.h.toFixed(1)}`);
   }
 
   // How far the drawing's origin sits to the left of the camera's 0.
@@ -441,7 +489,7 @@
     // the end state rather than starting a loop that ends immediately.
     if (tween.duration <= 0) {
       const end = tween.stateAt(tween.totalMs);
-      render.move(parts, end.slide, end.cursor);
+      applyState(end, 1, true);
       markStep(tween.steps.length);
       $('scrub').value = '1000';
       stop();
@@ -455,18 +503,8 @@
     if (!tween) return;
     stop();
     const state = tween.stateAt(ms);
-    render.move(parts, state.slide, state.cursor);
-
     const t = tween.totalMs > 0 ? Math.min(ms / tween.totalMs, 1) : 1;
-    const vp = viewportSize();
-    const far = zoomFor('overview', vp);
-    const near = zoomFor('close', vp);
-    const zoom = far + (near - far) * easeInOutCubic(Math.min(t / 0.7, 1));
-    if (cam) {
-      cam = cam.withFocus(state.cursor, { zoom });
-      applyViewBox();
-    }
-    if (miniParts) render.move(miniParts, state.slide, state.cursor, cam ? cam.window() : null);
+    applyState(state, t, ms >= tween.totalMs && tween.totalMs > 0);
 
     markStep(Math.floor(tween.progressAt(ms)));
   }
@@ -513,7 +551,7 @@
       $('scrub').value = '0';
       if (reduced) {
         const end = tween.stateAt(tween.totalMs);
-        render.move(parts, end.slide, end.cursor);
+        applyState(end, 1, true);
         markStep(tween.steps.length);
         $('scrub').value = '1000';
       }
@@ -582,11 +620,16 @@
   // still shift where the view sits.
   window.addEventListener('resize', () => {
     if (!cam) return;
-    const focus = tween ? tween.stateAt(currentMs()).cursor : RULE.axisPx / 2;
-    const wasClose = cam.zoom > zoomFor('overview', viewportSize()) * 1.5;
-    buildCamera(wasClose ? 'close' : 'overview', focus);
-    applyViewBox();
-    if (miniParts) render.move(miniParts, parts.slide ? 0 : 0, 0, cam.window());
+    const ms = currentMs();
+    const state = tween ? tween.stateAt(ms) : { slide: 0, cursor: RULE.axisPx / 2 };
+    const t = tween && tween.totalMs > 0 ? Math.min(ms / tween.totalMs, 1) : 0;
+    buildCamera('overview', state.cursor + originShift);
+    if (t > 0) {
+      applyState(state, t, ms >= tween.totalMs);
+    } else {
+      applyViewBox();
+      if (miniParts) render.move(miniParts, state.slide, state.cursor, viewWindow());
+    }
   });
 
   function currentMs() {

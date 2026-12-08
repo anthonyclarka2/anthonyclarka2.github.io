@@ -648,6 +648,15 @@
 
   function drawRow(parent, row, ticks, g) {
     const group = el('g', { id: `row-${row.name}`, class: `row${row.slide ? ' on-slide' : ''}` });
+    group.appendChild(el('rect', {
+      class: 'answer-band',
+      x: 0,
+      y: (row.y - row.height).toFixed(1),
+      width: g.axisPx.toFixed(1),
+      height: row.height.toFixed(1),
+      fill: 'rgba(242,166,90,.22)',
+      opacity: 0,
+    }));
     // Both pieces are printed in their own ink, and every graduation uses it.
     // The minor graduations used to take `currentColor`, which is the page's
     // near-white text colour: on the ivory rule they were invisible, so eight
@@ -849,7 +858,8 @@
       rx: 7,
       fill: 'var(--glass)',
       stroke: 'var(--metal-edge)',
-      'stroke-width': 2.5,
+      'stroke-width': 2,
+      'stroke-opacity': 0.45,
     });
     group.appendChild(glass);
 
@@ -857,7 +867,7 @@
     // and without it the body reads as a hole rather than a transparent plate.
     group.appendChild(el('rect', {
       x: -glassW / 2 + 3, y: top + 3, width: 7, height: height - 6,
-      rx: 3, fill: 'var(--glass-shine)', opacity: 0.5,
+      rx: 3, fill: 'var(--glass-shine)', opacity: 0.22,
     }));
 
     // Four corner screws, as on the instrument.
@@ -870,6 +880,7 @@
         fill: 'var(--metal-edge)',
         stroke: 'var(--metal)',
         'stroke-width': 1,
+        opacity: 0.4,
       }));
     }
 
@@ -877,7 +888,13 @@
     group.appendChild(el('line', {
       id: 'cursor-centre',
       x1: 0, x2: 0, y1: top - 4, y2: top + height + 4,
-      stroke: 'var(--hairline)', 'stroke-width': 1.2,
+      stroke: 'var(--hairline)', 'stroke-width': 1, opacity: 0.8,
+    }));
+
+    // Reading-point indicator centred on the answer scale when settled.
+    group.appendChild(el('circle', {
+      id: 'reading-spot',
+      cx: 0, cy: 0, r: 10,
     }));
 
     parent.appendChild(group);
@@ -970,8 +987,9 @@
     }));
 
     /* Rows, each on the piece it is printed on. */
+    const rowGroups = new Map();
     for (const row of rows) {
-      drawRow(row.slide ? slide : stock, row, graduations(g, row), g);
+      rowGroups.set(row.name, drawRow(row.slide ? slide : stock, row, graduations(g, row), g));
     }
 
     /* End caps, drawn over the plates so they sit proud of the scales. */
@@ -979,11 +997,15 @@
     drawCap(svg, 'right', extent, ruleHeight);
 
     const cursor = drawCursor(svg, band, ruleHeight);
+    const spot = Array.from(cursor.children).find((c) => c.getAttribute('id') === 'reading-spot') || null;
 
     let minimap = null;
     if (o.minimap) minimap = drawMinimap(svg, extent, band, ruleHeight);
 
-    const parts = { geometry: g, stock, slide, cursor, minimap, band, face, extent };
+    const parts = {
+      svg, rows, rowGroups, spot,
+      geometry: g, stock, slide, cursor, minimap, band, face, extent,
+    };
     return parts;
   }
 
@@ -1038,12 +1060,47 @@
       if (minimapWindow) {
         parts.minimap.viewport.setAttribute('x', String(minimapWindow.x));
         parts.minimap.viewport.setAttribute('width', String(minimapWindow.w));
+        if (minimapWindow.y !== undefined) {
+          parts.minimap.viewport.setAttribute('y', String(minimapWindow.y));
+        }
+        if (minimapWindow.h !== undefined) {
+          parts.minimap.viewport.setAttribute('height', String(minimapWindow.h));
+        }
+      }
+    }
+  }
+
+  /**
+   * Highlight the active scales and the answer reading point.
+   */
+  function highlight(parts, opts) {
+    if (!parts || !parts.svg) return;
+    const o = opts || {};
+    const active = o.active || [];
+    const answer = o.answer || null;
+    const showSpot = !!o.showSpot;
+
+    if (parts.svg.classList) parts.svg.classList.toggle('has-active', active.length > 0);
+    for (const row of parts.rows || []) {
+      const group = parts.rowGroups && parts.rowGroups.get(row.name);
+      if (!group || !group.classList) continue;
+      group.classList.toggle('is-active', active.includes(row.name));
+      group.classList.toggle('is-answer', row.name === answer);
+    }
+
+    if (parts.spot) {
+      const ansRow = answer && (parts.rows || []).find((r) => r.name === answer);
+      if (ansRow) {
+        parts.spot.setAttribute('cy', (ansRow.y - ansRow.height / 2).toFixed(1));
+        if (parts.spot.classList) parts.spot.classList.toggle('on', showSpot);
+      } else if (parts.spot.classList) {
+        parts.spot.classList.toggle('on', false);
       }
     }
   }
 
   return {
-    draw, move, graduations, drawnExtent,
+    draw, move, highlight, graduations, drawnExtent,
     LEGEND_GAP, MIN_TICK,
     baseStep, snap125, resolveLabel, cyclicLabel, logLabel, belowOne,
   };
