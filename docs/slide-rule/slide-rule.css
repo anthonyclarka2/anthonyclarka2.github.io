@@ -265,6 +265,14 @@ strong{color:var(--ink);font-weight:600}
 #rule.has-active .row.is-answer .answer-band{opacity:1}
 #reading-spot{fill:rgba(242,166,90,.22);stroke:var(--accent-2);stroke-width:1.6;opacity:0;transition:opacity .15s ease;pointer-events:none}
 #reading-spot.on{opacity:1}
+#reading-guides{pointer-events:none}
+.reading-tick{stroke:#0e7490;stroke-width:1.4;stroke-linecap:round}
+.reading-tick.is-final{stroke:#c2410c;stroke-width:1.7}
+.reading-label{
+  fill:#0e7490;font-weight:600;font-family:var(--mono);
+  paint-order:stroke;stroke:var(--stock);stroke-width:2.2px;stroke-linejoin:round;
+}
+.reading-label.is-final{fill:#c2410c;font-weight:700}
 #minimap{display:block;max-width:none;background:var(--panel-2);border-radius:5px}
 .minimap-strip{margin-top:8px}
 .minimap-strip h2{margin-bottom:6px}

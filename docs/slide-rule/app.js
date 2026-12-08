@@ -40,6 +40,8 @@
   let raf = 0;
   let startedAt = 0;
   let playing = false;
+  let readSteps = [];
+  let readRow = null;
 
   /**
    * Zoom, as the camera takes it: the camera computes `window.width =
@@ -89,6 +91,7 @@
   const reduced = window.matchMedia
     && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const STEP_MS = reduced ? 0 : 900;
+  const READ_STEP_MS = reduced ? 0 : 550;
 
   /* ------------------------------------------------------------------ chips */
   const CHIPS = [
@@ -299,7 +302,11 @@
     face = next;
     faceChoice = next;
     markFaceChips();
-    if (current) drawRule(current);
+    if (current) {
+      drawRule(current);
+      computeReadingSteps(current);
+      if (tween) goTo(currentMs());
+    }
   }
 
   /* ------------------------------------------------------------- text panels */
@@ -391,14 +398,52 @@
     });
   }
 
-  function markStep(n) {
+  function computeReadingSteps(p) {
+    if (!p || !p.supported || !tween || !parts) {
+      readSteps = [];
+      readRow = null;
+      return;
+    }
+    const ansName = answerScale(p);
+    const ansRow = (parts.rows || []).find((r) => r.name === ansName) || null;
+    if (!ansRow) {
+      readSteps = [];
+      readRow = null;
+      return;
+    }
+    const end = tween.stateAt(tween.totalMs);
+    const val = parts.geometry.read(ansRow.scale, end.cursor, end.slide);
+    readSteps = render.readingSteps(parts.geometry, ansRow, val);
+    readRow = ansRow;
+  }
+
+  function totalDurationMs() {
+    return (tween ? tween.totalMs : 0) + readSteps.length * READ_STEP_MS;
+  }
+
+  function totalStepsCount() {
+    return (tween ? tween.steps.length : 0) + readSteps.length;
+  }
+
+  function revealedCountAt(ms) {
+    if (!readSteps.length || !tween) return 0;
+    if (READ_STEP_MS <= 0) return ms >= tween.totalMs ? readSteps.length : 0;
+    // Absorb 1000-step scrub-bar rounding (e.g. +1-2ms past a step boundary) so
+    // stepBy(1)/stepBy(-1) never overshoot into the next reading step.
+    const EPS = 5;
+    if (ms <= tween.totalMs + EPS) return 0;
+    return Math.min(readSteps.length, Math.ceil((ms - tween.totalMs - EPS) / READ_STEP_MS));
+  }
+
+  function markStep(physCount, totalShown) {
     const items = Array.prototype.slice.call($('log').children);
     items.forEach((li, i) => {
-      li.classList.toggle('done', i < n);
-      li.classList.toggle('current', i === n - 1);
+      li.classList.toggle('done', i < physCount);
+      li.classList.toggle('current', i === physCount - 1);
     });
-    const total = current && current.steps ? current.steps.length : 0;
-    $('stepno').textContent = total ? `${Math.min(n, total)}/${total}` : '—';
+    const total = totalStepsCount();
+    const shown = totalShown === undefined ? physCount : totalShown;
+    $('stepno').textContent = total ? `${Math.min(shown, total)}/${total}` : '—';
   }
 
   /* --------------------------------------------------------------- playback */
@@ -426,13 +471,13 @@
     wrap.scrollLeft = Math.max(0, Math.min(maxScroll, cursorPx - wrap.clientWidth / 2));
   }
 
-  function applyState(state, t, showSpot) {
+  function applyState(state, moveT, showSpot, revealedCount) {
     render.move(parts, state.slide, state.cursor);
     const vp = viewportSize();
     const far = zoomFor('overview', vp);
     const frameInfo = activeFrame(current);
     const near = far * frameInfo.factor;
-    const zoom = far + (near - far) * easeInOutCubic(Math.min(t / 0.7, 1));
+    const zoom = far + (near - far) * easeInOutCubic(Math.min(moveT / 0.7, 1));
     if (cam) {
       cam = cam.withFocus(state.cursor + originShift, { zoom, y: frameInfo.focusY });
       applyViewBox();
@@ -442,22 +487,31 @@
     render.highlight(parts, {
       active: scalesUsed(current),
       answer: answerScale(current),
-      showSpot: !!showSpot,
+      showSpot: !!(showSpot || revealedCount > 0),
+    });
+    render.reading(parts, {
+      row: readRow,
+      steps: readSteps,
+      count: revealedCount || 0,
+      slideX: state.slide,
     });
   }
 
   function frame(now) {
     if (!playing || !tween) return;
     const elapsed = now - startedAt;
+    const totalMs = totalDurationMs();
     const state = tween.stateAt(elapsed);
-    const t = tween.totalMs > 0 ? Math.min(elapsed / tween.totalMs, 1) : 1;
-    applyState(state, t, elapsed >= tween.totalMs);
+    const moveT = tween.totalMs > 0 ? Math.min(elapsed / tween.totalMs, 1) : 1;
+    const revealed = revealedCountAt(elapsed);
+    applyState(state, moveT, moveT >= 1, revealed);
 
-    const step = Math.floor(tween.progressAt(elapsed));
-    markStep(step);
-    $('scrub').value = String(Math.round(t * 1000));
+    const physStep = Math.floor(tween.progressAt(elapsed));
+    markStep(physStep, physStep + revealed);
+    const overallT = totalMs > 0 ? Math.min(elapsed / totalMs, 1) : 1;
+    $('scrub').value = String(Math.round(overallT * 1000));
 
-    if (elapsed >= tween.totalMs) {
+    if (elapsed >= totalMs) {
       stop();
       return;
     }
@@ -489,8 +543,8 @@
     // the end state rather than starting a loop that ends immediately.
     if (tween.duration <= 0) {
       const end = tween.stateAt(tween.totalMs);
-      applyState(end, 1, true);
-      markStep(tween.steps.length);
+      applyState(end, 1, true, readSteps.length);
+      markStep(tween.steps.length, totalStepsCount());
       $('scrub').value = '1000';
       stop();
       return;
@@ -503,19 +557,26 @@
     if (!tween) return;
     stop();
     const state = tween.stateAt(ms);
-    const t = tween.totalMs > 0 ? Math.min(ms / tween.totalMs, 1) : 1;
-    applyState(state, t, ms >= tween.totalMs && tween.totalMs > 0);
+    const moveT = tween.totalMs > 0 ? Math.min(ms / tween.totalMs, 1) : 1;
+    const revealed = revealedCountAt(ms);
+    applyState(state, moveT, ms >= tween.totalMs && tween.totalMs > 0, revealed);
 
-    markStep(Math.floor(tween.progressAt(ms)));
+    const physStep = Math.floor(tween.progressAt(ms));
+    markStep(physStep, physStep + revealed);
   }
 
   function stepBy(n) {
     if (!tween || !tween.steps.length) return;
-    const currentMs = (Number($('scrub').value) / 1000) * tween.totalMs;
-    const step = Math.floor(tween.progressAt(currentMs));
-    const next = Math.max(0, Math.min(tween.steps.length, step + n));
-    goTo(next * tween.duration);
-    $('scrub').value = String(Math.round((next * tween.duration / tween.totalMs) * 1000));
+    const totalMs = totalDurationMs();
+    const ms = currentMs();
+    const physStep = Math.floor(tween.progressAt(ms));
+    const cur = physStep + revealedCountAt(ms);
+    const next = Math.max(0, Math.min(totalStepsCount(), cur + n));
+    const targetMs = next <= tween.steps.length
+      ? next * tween.duration
+      : tween.totalMs + (next - tween.steps.length) * READ_STEP_MS;
+    goTo(targetMs);
+    $('scrub').value = String(totalMs > 0 ? Math.round((targetMs / totalMs) * 1000) : 1000);
   }
 
   /* ------------------------------------------------------------------ update */
@@ -546,18 +607,23 @@
 
     if (p.supported && p.steps.length) {
       tween = createTween({ steps: p.steps, duration: STEP_MS });
+      computeReadingSteps(p);
       render.move(parts, 0, 0);
-      markStep(0);
+      render.reading(parts, { row: readRow, steps: readSteps, count: 0, slideX: 0 });
+      markStep(0, 0);
       $('scrub').value = '0';
       if (reduced) {
         const end = tween.stateAt(tween.totalMs);
-        applyState(end, 1, true);
-        markStep(tween.steps.length);
+        applyState(end, 1, true, readSteps.length);
+        markStep(tween.steps.length, totalStepsCount());
         $('scrub').value = '1000';
       }
     } else {
       tween = null;
-      markStep(0);
+      readSteps = [];
+      readRow = null;
+      render.reading(parts, { row: null, steps: [], count: 0 });
+      markStep(0, 0);
     }
   }
 
@@ -577,8 +643,7 @@
   $('step-back').addEventListener('click', () => stepBy(-1));
   $('scrub').addEventListener('input', () => {
     if (!tween) return;
-    const ms = (Number($('scrub').value) / 1000) * tween.totalMs;
-    goTo(ms);
+    goTo(currentMs());
   });
 
   document.addEventListener('keydown', (e) => {
@@ -622,10 +687,11 @@
     if (!cam) return;
     const ms = currentMs();
     const state = tween ? tween.stateAt(ms) : { slide: 0, cursor: RULE.axisPx / 2 };
-    const t = tween && tween.totalMs > 0 ? Math.min(ms / tween.totalMs, 1) : 0;
+    const moveT = tween && tween.totalMs > 0 ? Math.min(ms / tween.totalMs, 1) : 0;
+    const revealed = revealedCountAt(ms);
     buildCamera('overview', state.cursor + originShift);
-    if (t > 0) {
-      applyState(state, t, ms >= tween.totalMs);
+    if (moveT > 0) {
+      applyState(state, moveT, moveT >= 1, revealed);
     } else {
       applyViewBox();
       if (miniParts) render.move(miniParts, state.slide, state.cursor, viewWindow());
@@ -633,7 +699,7 @@
   });
 
   function currentMs() {
-    return (Number($('scrub').value) / 1000) * (tween ? tween.totalMs : 0);
+    return (Number($('scrub').value) / 1000) * totalDurationMs();
   }
 
   update();

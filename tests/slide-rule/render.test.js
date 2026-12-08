@@ -1461,3 +1461,82 @@ test('minimap viewport updates x, y, width, and height in move()', () => {
     assert.equal(vp.getAttribute('height'), '110');
   });
 });
+
+/* ------------------------------------------- progressive reading callouts */
+
+test('readingSteps for 9.25 on D counts .1, .2, .25 progressively', () => {
+  const dRow = rule669.layout('front').find((r) => r.name === 'D');
+  const steps = render.readingSteps(g, dRow, 9.25);
+  assert.deepEqual(steps.map((s) => s.label), ['.1', '.2', '.25']);
+  assert.deepEqual(steps.map((s) => s.onTick), [true, true, true]);
+  assert.deepEqual(steps.map((s) => s.isFinal), [false, false, true]);
+  for (let i = 1; i < steps.length; i++) {
+    assert.ok(steps[i].x > steps[i - 1].x, 'steps advance left to right');
+  }
+});
+
+test('readingSteps for 9.75 on D jumps via the .5 landmark', () => {
+  const dRow = rule669.layout('front').find((r) => r.name === 'D');
+  const steps = render.readingSteps(g, dRow, 9.75);
+  assert.deepEqual(steps.map((s) => s.label), ['.5', '.6', '.7', '.75']);
+  assert.equal(steps[steps.length - 1].isFinal, true);
+});
+
+test('readingSteps for exact printed landmarks returns a single final step', () => {
+  const dRow = rule669.layout('back').find((r) => r.name === 'D');
+  const s5 = render.readingSteps(g, dRow, 5);
+  assert.deepEqual(s5.map((s) => s.label), ['5']);
+  assert.equal(s5[0].isFinal, true);
+
+  const s12 = render.readingSteps(g, dRow, 1.2);
+  assert.deepEqual(s12.map((s) => s.label), ['1.2']);
+  assert.equal(s12[0].isFinal, true);
+});
+
+test('readingSteps for 343 on K counts tenths then interpolates .43', () => {
+  const kRow = rule669.layout('back').find((r) => r.name === 'K');
+  const steps = render.readingSteps(g, kRow, 343);
+  assert.deepEqual(steps.map((s) => s.label), ['.1', '.2', '.3', '.4', '.43']);
+  assert.equal(steps[steps.length - 1].onTick, false);
+  assert.equal(steps[steps.length - 1].isFinal, true);
+});
+
+test('readingSteps for 49 on A jumps via .5 and counts to .9', () => {
+  const aRow = rule669.layout('back').find((r) => r.name === 'A');
+  const steps = render.readingSteps(g, aRow, 49);
+  assert.deepEqual(steps.map((s) => s.label), ['.5', '.6', '.7', '.8', '.9']);
+  assert.equal(steps[steps.length - 1].isFinal, true);
+});
+
+test('readingSteps for 6.27 on D counts to .25 then interpolates .27', () => {
+  const dRow = rule669.layout('front').find((r) => r.name === 'D');
+  const steps = render.readingSteps(g, dRow, 6.27);
+  assert.deepEqual(steps.map((s) => s.label), ['.1', '.2', '.25', '.27']);
+  assert.equal(steps[steps.length - 1].onTick, false);
+  assert.equal(steps[steps.length - 1].isFinal, true);
+});
+
+test('reading() progressively renders ticks and labels inside #reading-guides', () => {
+  withStubDom(() => {
+    const svg = stubNode('svg');
+    const parts = render.draw(svg, RULE, { face: 'front' });
+    const dRow = parts.rows.find((r) => r.name === 'D');
+    const steps = render.readingSteps(g, dRow, 9.25);
+
+    for (const count of [0, 1, 2, 3]) {
+      render.reading(parts, { row: dRow, steps, count });
+      const ticks = parts.guides.children.filter((c) => c.name === 'line');
+      const labels = parts.guides.children.filter((c) => c.name === 'text');
+      assert.equal(ticks.length, count, `count=${count} ticks`);
+      assert.equal(labels.length, count, `count=${count} labels`);
+      if (count > 0) {
+        assert.ok(labels[count - 1].getAttribute('class').includes('is-latest'),
+          `count=${count} marks newest label .is-latest`);
+      }
+      if (count === 3) {
+        assert.ok(labels[2].getAttribute('class').includes('is-final'),
+          'final label has .is-final');
+      }
+    }
+  });
+});

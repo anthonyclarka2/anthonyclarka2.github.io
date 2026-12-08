@@ -468,7 +468,7 @@
    * one step in, and the folded pair closes on ten pi. Their grade comes from the
    * row's `ends`, because it is not the same on every row.
    */
-  function regionGraduations(g, def, row, push) {
+  function collectRegionMarks(g, def, row) {
     const marks = new Map();
     // Two stretches meet at a shared value, so keyed by value: a mark is printed
     // once, and the first stretch to name it decides its grade.
@@ -516,6 +516,7 @@
       else if (grade !== undefined) marks.get(key).grade = grade;
     }
 
+    const out = [];
     for (const mark of marks.values()) {
       const key = mark.v.toFixed(9);
       let text = '';
@@ -528,7 +529,23 @@
       } else if (printed.has(key)) {
         text = cyclic ? cyclicLabel(def, mark.v) : belowOne(mark.v, minDigits);
       }
-      push(g.posOf(def.name, mark.v), text, mark.grade, mark.small, complement);
+      const x = g.posOf(def.name, mark.v);
+      if (!Number.isFinite(x) || x < -1e-6 || x > g.axisPx + 1e-6) continue;
+      out.push({
+        v: mark.v,
+        x: Math.min(Math.max(x, 0), g.axisPx),
+        label: text,
+        grade: mark.grade,
+        small: mark.small,
+        complement,
+      });
+    }
+    return out.sort((a, b) => a.x - b.x);
+  }
+
+  function regionGraduations(g, def, row, push) {
+    for (const m of collectRegionMarks(g, def, row)) {
+      push(m.x, m.label, m.grade, m.small, m.complement);
     }
   }
 
@@ -998,12 +1015,14 @@
 
     const cursor = drawCursor(svg, band, ruleHeight);
     const spot = Array.from(cursor.children).find((c) => c.getAttribute('id') === 'reading-spot') || null;
+    const guides = el('g', { id: 'reading-guides' });
+    svg.insertBefore ? svg.insertBefore(guides, cursor) : svg.appendChild(guides);
 
     let minimap = null;
     if (o.minimap) minimap = drawMinimap(svg, extent, band, ruleHeight);
 
     const parts = {
-      svg, rows, rowGroups, spot,
+      svg, rows, rowGroups, spot, guides,
       geometry: g, stock, slide, cursor, minimap, band, face, extent,
     };
     return parts;
@@ -1099,8 +1118,152 @@
     }
   }
 
+  function formatStepLabel(def, v, anchorV, full) {
+    if (def.kind === 'log') {
+      const decade = Math.pow(10, Math.floor(Math.log10(anchorV) + 1e-9));
+      const m = v / decade;
+      const s = String(Number(m.toFixed(3)));
+      if (full) return s;
+      const dot = s.indexOf('.');
+      return dot >= 0 ? s.slice(dot) : s;
+    }
+    return belowOne(Number(v.toFixed(3)), 2);
+  }
+
+  /**
+   * Progressive graduation-counting steps from the preceding printed landmark
+   * up to `targetValue` on `row`, ordered hierarchically by tick grade so a
+   * reader can follow along step by step.
+   */
+  function readingSteps(g, row, targetValue) {
+    if (!row || !row.scale || !row.regions || !Number.isFinite(targetValue)) return [];
+    const targetX = g.posOf(row.scale, targetValue);
+    if (!Number.isFinite(targetX) || targetX < -1e-6 || targetX > g.axisPx + 1e-6) return [];
+
+    const def = g.describe(row.scale);
+    const marks = collectRegionMarks(g, def, row);
+    const labelled = marks.filter((m) => m.label);
+
+    const exact = labelled.find((m) => Math.abs(m.x - targetX) <= 1.0);
+    if (exact) {
+      return [{
+        x: exact.x,
+        v: exact.v,
+        label: formatStepLabel(def, exact.v, exact.v, true),
+        grade: exact.grade,
+        isFinal: true,
+        onTick: true,
+      }];
+    }
+
+    let anchor = null;
+    for (const m of labelled) {
+      if (m.x <= targetX + 0.5) anchor = m;
+      else break;
+    }
+    if (!anchor) return [];
+
+    const between = marks.filter((m) => !m.label && m.x > anchor.x + 0.05 && m.x <= targetX + 0.5);
+    const picked = [];
+    let curX = anchor.x;
+    for (const grade of [0, 1, 2]) {
+      for (const m of between) {
+        if (m.grade === grade && m.x > curX + 0.05) {
+          picked.push(m);
+          curX = m.x;
+        }
+      }
+    }
+
+    const out = picked.map((m) => ({
+      x: m.x,
+      v: m.v,
+      label: formatStepLabel(def, m.v, anchor.v, false),
+      grade: m.grade,
+      isFinal: false,
+      onTick: true,
+    }));
+
+    const last = out[out.length - 1];
+    if (!last || Math.abs(last.x - targetX) > 0.8) {
+      out.push({
+        x: targetX,
+        v: targetValue,
+        label: formatStepLabel(def, targetValue, anchor.v, false),
+        grade: 2,
+        isFinal: true,
+        onTick: false,
+      });
+    }
+    if (out.length) out[out.length - 1].isFinal = true;
+    return out;
+  }
+
+  /**
+   * Draw the first `count` progressive reading ticks and labels on `parts.guides`.
+   */
+  function reading(parts, opts) {
+    if (!parts || !parts.guides) return;
+    const guides = parts.guides;
+    guides.innerHTML = '';
+    if (guides.children && Array.isArray(guides.children)) guides.children.length = 0;
+
+    const o = opts || {};
+    const row = o.row;
+    const steps = o.steps || [];
+    const shown = Math.min(o.count || 0, steps.length);
+    if (!row || shown <= 0) return;
+
+    const offset = row.slide ? (o.slideX || 0) : 0;
+    const mirrored = !!row.mirror;
+    const tickBase = mirrored ? row.y - row.height : row.y;
+    const tickDir = mirrored ? 1 : -1;
+
+    const tier1Y = mirrored
+      ? tickBase + row.height * GRADES[1].len + 1.2 + 5.2 * 0.72
+      : tickBase - row.height * GRADES[1].len - 1.2;
+    const tier2Y = mirrored
+      ? tickBase + row.height * rule669.TALLEST_GRADUATION + 1.8 + 9 * 0.72
+      : tickBase - row.height * rule669.TALLEST_GRADUATION - 3.6;
+
+    let lastTier1Right = -Infinity;
+    for (let i = 0; i < shown; i++) {
+      const step = steps[i];
+      const x = step.x + offset;
+      const isLatest = i === shown - 1;
+      const suffix = (step.isFinal ? ' is-final' : '') + (isLatest ? ' is-latest' : '');
+
+      const tickAttrs = {
+        class: `reading-tick${suffix}`,
+        'data-step': i,
+        x1: x.toFixed(1),
+        x2: x.toFixed(1),
+        y1: tickBase.toFixed(1),
+        y2: (tickBase + tickDir * row.height * GRADES[step.grade].len).toFixed(1),
+      };
+      if (!step.onTick) tickAttrs['stroke-dasharray'] = '2 1.5';
+      guides.appendChild(el('line', tickAttrs));
+
+      const size = step.isFinal ? 6.2 : 5.2;
+      const halfW = (step.label.length * 2.8) / 2;
+      if (!step.isFinal && x - halfW <= lastTier1Right + 0.8) continue;
+      if (!step.isFinal) lastTier1Right = x + halfW;
+
+      const text = el('text', {
+        class: `reading-label${suffix}`,
+        'data-step': i,
+        x: x.toFixed(1),
+        y: (step.isFinal ? tier2Y : tier1Y).toFixed(1),
+        'text-anchor': 'middle',
+        'font-size': size.toFixed(1),
+      });
+      text.textContent = step.label;
+      guides.appendChild(text);
+    }
+  }
+
   return {
-    draw, move, highlight, graduations, drawnExtent,
+    draw, move, highlight, readingSteps, reading, graduations, drawnExtent,
     LEGEND_GAP, MIN_TICK,
     baseStep, snap125, resolveLabel, cyclicLabel, logLabel, belowOne,
   };
