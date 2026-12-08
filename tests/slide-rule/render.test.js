@@ -1359,3 +1359,46 @@ test('end-of-row range captions are drawn inside END_COL for all nine captioned 
     });
   }
 });
+
+test('scale numbers sit clear of graduation ticks and inside their own row', () => {
+  for (const face of ['front', 'back']) {
+    withStubDom(() => {
+      const svg = stubNode('svg');
+      render.draw(svg, RULE, { face });
+      for (const row of rule669.layout(face)) {
+        const group = byId(svg, `row-${row.name}`)[0];
+        const ticks = group.children
+          .filter((c) => c.getAttribute('id') === 'tick')
+          .flatMap((c) => [Number(c.getAttribute('y1')), Number(c.getAttribute('y2'))]);
+        const tickMinY = Math.min(...ticks);
+        const tickMaxY = Math.max(...ticks);
+        const rowTop = row.y - row.height;
+        const rowBottom = row.y;
+
+        const labels = group.children.filter((c) => c.name === 'text'
+          && c.getAttribute('id') !== 'legend' && c.getAttribute('id') !== 'caption');
+        assert.ok(labels.length > 0, `${face} ${row.name} has numeric labels`);
+
+        for (const label of labels) {
+          const y = Number(label.getAttribute('y'));
+          const size = Number(label.getAttribute('font-size'));
+          const glyphTop = y - 0.72 * size;
+          const glyphBottom = y;
+
+          if (row.mirror) {
+            assert.ok(glyphTop >= tickMaxY - 0.05,
+              `${face} ${row.name} "${label.textContent}" top ${glyphTop.toFixed(1)} `
+              + `overlaps mirrored tick bottom ${tickMaxY.toFixed(1)}`);
+          } else {
+            assert.ok(glyphBottom <= tickMinY + 0.05,
+              `${face} ${row.name} "${label.textContent}" bottom ${glyphBottom.toFixed(1)} `
+              + `overlaps upright tick top ${tickMinY.toFixed(1)}`);
+          }
+          assert.ok(glyphTop >= rowTop - 0.05 && glyphBottom <= rowBottom + 0.05,
+            `${face} ${row.name} "${label.textContent}" (${glyphTop.toFixed(1)}..${glyphBottom.toFixed(1)}) `
+            + `escapes row bounds (${rowTop.toFixed(1)}..${rowBottom.toFixed(1)})`);
+        }
+      }
+    });
+  }
+});

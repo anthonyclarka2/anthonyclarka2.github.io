@@ -681,15 +681,18 @@
       group.appendChild(line);
 
       if (tick.label) {
-        // The number's baseline sits just past the top of its own tick's longest
-        // form, so the digits straddle the tip: a quarter of the way in from the
-        // top when the row is ordinary and the same distance below the tip when
-        // it is mirrored. Written as "the tip plus a fraction of the font" so
-        // that both directions come out of one expression.
+        // Place the label clear of the longest tick tip on the non-tick side
+        // of the row so graduations never cross the digits: upright rows render
+        // their SVG baseline above the tip; mirrored rows render their cap top
+        // below the tip.
         const tip = tickBase + tickDir * row.height * rule669.TALLEST_GRADUATION;
+        const LABEL_GAP = 1.8;
+        const labelY = (size) => (mirrored
+          ? tip + LABEL_GAP + size * 0.72
+          : tip - LABEL_GAP);
         if (tick.complement) {
           const pairFont = grade.font * 0.85;
-          const pairY = (tip + pairFont * 0.35).toFixed(1);
+          const pairY = labelY(pairFont).toFixed(1);
           const comp = el('text', {
             x: (tick.x - 1.5).toFixed(1),
             y: pairY,
@@ -723,7 +726,7 @@
           const fontSize = grade.font * (tick.small ? 0.75 : 1);
           const text = el('text', {
             x: (centred ? tick.x : tick.x + fontSize * 0.62).toFixed(1),
-            y: (tip + fontSize * 0.35).toFixed(1),
+            y: labelY(fontSize).toFixed(1),
             'text-anchor': centred ? 'middle' : 'end',
             fill: numberInk,
             'font-size': fontSize.toFixed(1),

@@ -82,9 +82,9 @@
      itself around it. Duplicating the number in two modules is how the plate
      and the graduations came to disagree about where the slide begins. */
   const GRADES = [
-    { len: 0.62, width: 1, opacity: 0.9, font: 9 },     // labelled
-    { len: 0.40, width: 0.7, opacity: 0.7, font: 7.5 }, // between the labels
-    { len: 0.24, width: 0.55, opacity: 0.55, font: 7 }, // fine subdivision
+    { len: 0.46, width: 1, opacity: 0.9, font: 9 },     // labelled
+    { len: 0.32, width: 0.7, opacity: 0.7, font: 7.5 }, // between the labels
+    { len: 0.20, width: 0.55, opacity: 0.55, font: 7 }, // fine subdivision
   ];
 
   /* The tallest graduation, and therefore how far a row's printing reaches
