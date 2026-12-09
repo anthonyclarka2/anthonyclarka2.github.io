@@ -10,7 +10,7 @@
   'use strict';
 
   const { plan } = window.SlideRulePlan;
-  const { createTween } = window.SlideRuleTween;
+  const { createTween, createTimeline } = window.SlideRuleTween;
   const { camera, easeInOutCubic, fitBox, ruleAspect } = window.SlideRuleCamera;
   const render = window.SlideRuleRender;
   const rule669 = window.SlideRule669;
@@ -42,6 +42,7 @@
   let playing = false;
   let readSteps = [];
   let readRow = null;
+  let timeline = null;
 
   /**
    * Zoom, as the camera takes it: the camera computes `window.width =
@@ -90,8 +91,9 @@
      rather than removing the explanation with it. */
   const reduced = window.matchMedia
     && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const STEP_MS = reduced ? 0 : 900;
-  const READ_STEP_MS = reduced ? 0 : 550;
+  const STEP_MS = reduced ? 0 : 1350;
+  const READ_STEP_MS = reduced ? 0 : 825;
+  const PAUSE_MS = reduced ? 0 : 500;
 
   /* ------------------------------------------------------------------ chips */
   const CHIPS = [
@@ -398,10 +400,31 @@
     });
   }
 
+  function renderScrubTicks() {
+    const host = $('scrub-ticks');
+    if (!host) return;
+    host.innerHTML = '';
+    if (!timeline || timeline.totalSteps === 0) return;
+    for (const tick of timeline.ticks) {
+      const el = document.createElement('span');
+      el.className = 'scrub-tick' + (tick.kind === 'read' ? ' is-read' : '');
+      el.style.left = `${(tick.fraction * 100).toFixed(2)}%`;
+      el.dataset.step = String(tick.index);
+      el.addEventListener('click', () => {
+        if (!tween || !timeline) return;
+        goTo(tick.motionMs);
+        $('scrub').value = String(Math.round(tick.fraction * 1000));
+      });
+      host.appendChild(el);
+    }
+  }
+
   function computeReadingSteps(p) {
     if (!p || !p.supported || !tween || !parts) {
       readSteps = [];
       readRow = null;
+      timeline = null;
+      renderScrubTicks();
       return;
     }
     const ansName = answerScale(p);
@@ -409,30 +432,40 @@
     if (!ansRow) {
       readSteps = [];
       readRow = null;
+      timeline = createTimeline({
+        physSteps: tween.steps.length,
+        readSteps: 0,
+        stepMs: STEP_MS,
+        readMs: READ_STEP_MS,
+        pauseMs: PAUSE_MS,
+      });
+      renderScrubTicks();
       return;
     }
     const end = tween.stateAt(tween.totalMs);
     const val = parts.geometry.read(ansRow.scale, end.cursor, end.slide);
     readSteps = render.readingSteps(parts.geometry, ansRow, val);
     readRow = ansRow;
+    timeline = createTimeline({
+      physSteps: tween.steps.length,
+      readSteps: readSteps.length,
+      stepMs: STEP_MS,
+      readMs: READ_STEP_MS,
+      pauseMs: PAUSE_MS,
+    });
+    renderScrubTicks();
   }
 
   function totalDurationMs() {
-    return (tween ? tween.totalMs : 0) + readSteps.length * READ_STEP_MS;
+    return timeline ? timeline.motionTotalMs : 0;
   }
 
   function totalStepsCount() {
-    return (tween ? tween.steps.length : 0) + readSteps.length;
+    return timeline ? timeline.totalSteps : 0;
   }
 
   function revealedCountAt(ms) {
-    if (!readSteps.length || !tween) return 0;
-    if (READ_STEP_MS <= 0) return ms >= tween.totalMs ? readSteps.length : 0;
-    // Absorb 1000-step scrub-bar rounding (e.g. +1-2ms past a step boundary) so
-    // stepBy(1)/stepBy(-1) never overshoot into the next reading step.
-    const EPS = 5;
-    if (ms <= tween.totalMs + EPS) return 0;
-    return Math.min(readSteps.length, Math.ceil((ms - tween.totalMs - EPS) / READ_STEP_MS));
+    return timeline ? timeline.revealedAt(ms) : 0;
   }
 
   function markStep(physCount, totalShown) {
@@ -444,6 +477,13 @@
     const total = totalStepsCount();
     const shown = totalShown === undefined ? physCount : totalShown;
     $('stepno').textContent = total ? `${Math.min(shown, total)}/${total}` : '—';
+    const ticks = $('scrub-ticks');
+    if (ticks) {
+      Array.prototype.forEach.call(ticks.children, (el, idx) => {
+        el.classList.toggle('done', idx < shown);
+        el.classList.toggle('current', idx === shown);
+      });
+    }
   }
 
   /* --------------------------------------------------------------- playback */
@@ -498,20 +538,22 @@
   }
 
   function frame(now) {
-    if (!playing || !tween) return;
-    const elapsed = now - startedAt;
-    const totalMs = totalDurationMs();
-    const state = tween.stateAt(elapsed);
-    const moveT = tween.totalMs > 0 ? Math.min(elapsed / tween.totalMs, 1) : 1;
-    const revealed = revealedCountAt(elapsed);
+    if (!playing || !tween || !timeline) return;
+    const wallElapsed = now - startedAt;
+    const motionMs = timeline.motionAt(wallElapsed);
+    const totalMs = timeline.motionTotalMs;
+    const state = tween.stateAt(motionMs);
+    const moveT = tween.totalMs > 0 ? Math.min(motionMs / tween.totalMs, 1) : 1;
+    const revealed = timeline.revealedAt(motionMs);
     applyState(state, moveT, moveT >= 1, revealed);
 
-    const physStep = Math.floor(tween.progressAt(elapsed));
-    markStep(physStep, physStep + revealed);
-    const overallT = totalMs > 0 ? Math.min(elapsed / totalMs, 1) : 1;
+    const stepIdx = timeline.stepIndexAt(motionMs);
+    const physStep = Math.min(tween.steps.length, stepIdx);
+    markStep(physStep, stepIdx);
+    const overallT = totalMs > 0 ? Math.min(motionMs / totalMs, 1) : 1;
     $('scrub').value = String(Math.round(overallT * 1000));
 
-    if (elapsed >= totalMs) {
+    if (wallElapsed >= timeline.totalWallMs) {
       stop();
       return;
     }
@@ -535,13 +577,13 @@
   }
 
   function play() {
-    if (!tween || !tween.steps.length) return;
+    if (!tween || !tween.steps.length || !timeline) return;
     stop();
     playing = true;
     $('play').textContent = 'Pause';
     // A zero duration tween (reduced motion) still needs to settle, so jump to
     // the end state rather than starting a loop that ends immediately.
-    if (tween.duration <= 0) {
+    if (timeline.totalWallMs <= 0) {
       const end = tween.stateAt(tween.totalMs);
       applyState(end, 1, true, readSteps.length);
       markStep(tween.steps.length, totalStepsCount());
@@ -549,32 +591,30 @@
       stop();
       return;
     }
-    startedAt = performance.now();
+    startedAt = performance.now() - timeline.wallForMotion(currentMs());
     raf = requestAnimationFrame(frame);
   }
 
   function goTo(ms) {
-    if (!tween) return;
+    if (!tween || !timeline) return;
     stop();
     const state = tween.stateAt(ms);
     const moveT = tween.totalMs > 0 ? Math.min(ms / tween.totalMs, 1) : 1;
-    const revealed = revealedCountAt(ms);
+    const revealed = timeline.revealedAt(ms);
     applyState(state, moveT, ms >= tween.totalMs && tween.totalMs > 0, revealed);
 
-    const physStep = Math.floor(tween.progressAt(ms));
-    markStep(physStep, physStep + revealed);
+    const stepIdx = timeline.stepIndexAt(ms);
+    const physStep = Math.min(tween.steps.length, stepIdx);
+    markStep(physStep, stepIdx);
   }
 
   function stepBy(n) {
-    if (!tween || !tween.steps.length) return;
-    const totalMs = totalDurationMs();
+    if (!tween || !tween.steps.length || !timeline) return;
+    const totalMs = timeline.motionTotalMs;
     const ms = currentMs();
-    const physStep = Math.floor(tween.progressAt(ms));
-    const cur = physStep + revealedCountAt(ms);
-    const next = Math.max(0, Math.min(totalStepsCount(), cur + n));
-    const targetMs = next <= tween.steps.length
-      ? next * tween.duration
-      : tween.totalMs + (next - tween.steps.length) * READ_STEP_MS;
+    const cur = timeline.stepIndexAt(ms);
+    const next = Math.max(0, Math.min(timeline.totalSteps, cur + n));
+    const targetMs = timeline.stepTimes[next];
     goTo(targetMs);
     $('scrub').value = String(totalMs > 0 ? Math.round((targetMs / totalMs) * 1000) : 1000);
   }
@@ -622,6 +662,8 @@
       tween = null;
       readSteps = [];
       readRow = null;
+      timeline = null;
+      renderScrubTicks();
       render.reading(parts, { row: null, steps: [], count: 0 });
       markStep(0, 0);
     }
@@ -634,11 +676,18 @@
     if (playing) stop();
     else {
       // Restarting from the end should replay rather than sit still.
-      if (tween && Number($('scrub').value) >= 1000) goTo(0);
+      if (tween && Number($('scrub').value) >= 1000) {
+        $('scrub').value = '0';
+        goTo(0);
+      }
       play();
     }
   });
-  $('replay').addEventListener('click', () => { goTo(0); play(); });
+  $('replay').addEventListener('click', () => {
+    $('scrub').value = '0';
+    goTo(0);
+    play();
+  });
   $('step-fwd').addEventListener('click', () => stepBy(1));
   $('step-back').addEventListener('click', () => stepBy(-1));
   $('scrub').addEventListener('input', () => {

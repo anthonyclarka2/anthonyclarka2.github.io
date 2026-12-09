@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { createTween, easeInOut, positionAt } = require('../../docs/slide-rule/tween.js');
+const { createTween, createTimeline, easeInOut, positionAt } = require('../../docs/slide-rule/tween.js');
 
 const close = (actual, expected, what) =>
   assert.ok(Math.abs(actual - expected) < 1e-9,
@@ -177,4 +177,93 @@ test('a zero duration tween completes instantly', () => {
 test('an empty step list is handled without dividing by zero', () => {
   const t = createTween({ steps: [], duration: 100 });
   assert.ok(Number.isFinite(t.valueAt(50)), 'produces a finite position');
+});
+
+/* --------------------------------------------------------------- timeline */
+
+test('createTimeline computes stepTimes, tick fractions, and totalWallMs with pauses', () => {
+  const tl = createTimeline({
+    physSteps: 3,
+    readSteps: 3,
+    stepMs: 1350,
+    readMs: 825,
+    pauseMs: 500,
+  });
+  assert.equal(tl.totalSteps, 6);
+  assert.deepEqual(tl.stepTimes, [0, 1350, 2700, 4050, 4875, 5700, 6525]);
+  assert.equal(tl.motionTotalMs, 6525);
+  // 5 interior ticks (indices 1..5) * 500ms = 2500ms of pauses.
+  assert.equal(tl.totalWallMs, 6525 + 2500);
+  assert.equal(tl.ticks.length, 7);
+  close(tl.ticks[0].fraction, 0, 'tick 0');
+  close(tl.ticks[6].fraction, 1, 'tick 6');
+  assert.equal(tl.ticks[3].kind, 'move');
+  assert.equal(tl.ticks[4].kind, 'read');
+});
+
+test('motionAt pauses for 500ms on every interior step tick', () => {
+  const tl = createTimeline({
+    physSteps: 2,
+    readSteps: 2,
+    stepMs: 1350,
+    readMs: 825,
+    pauseMs: 500,
+  });
+  // First step moves 0..1350, then pauses 1350..1850 at motionMs = 1350.
+  close(tl.motionAt(675), 675, 'mid first move');
+  close(tl.motionAt(1350), 1350, 'arrives at tick 1');
+  assert.equal(tl.isPausedAt(1500), true, 'paused on tick 1');
+  close(tl.motionAt(1600), 1350, 'holds still during pause');
+  close(tl.motionAt(1850), 1350, 'end of pause on tick 1');
+  // Second step moves 1850..3200 -> motionMs 1350..2700.
+  close(tl.motionAt(2000), 1500, 'advances 1:1 after pause');
+  close(tl.motionAt(3200), 2700, 'arrives at tick 2');
+  assert.equal(tl.isPausedAt(3400), true, 'paused on tick 2');
+  // Final tick (tick 4) has no trailing pause.
+  assert.equal(tl.isPausedAt(tl.totalWallMs), false);
+  close(tl.motionAt(tl.totalWallMs), tl.motionTotalMs, 'ends at motionTotalMs');
+});
+
+test('revealedAt increments at reading ticks and absorbs scrub rounding', () => {
+  const tl = createTimeline({
+    physSteps: 3,
+    readSteps: 3,
+    stepMs: 1350,
+    readMs: 825,
+    pauseMs: 500,
+  });
+  assert.equal(tl.revealedAt(0), 0);
+  assert.equal(tl.revealedAt(4050), 0, 'at physical end, before reading step 1');
+  assert.equal(tl.revealedAt(4052), 0, 'absorbs +2ms scrub rounding at step 3');
+  assert.equal(tl.revealedAt(4873), 1, 'absorbs -2ms scrub rounding at step 4');
+  assert.equal(tl.revealedAt(4875), 1, 'at reading step 1');
+  assert.equal(tl.revealedAt(5700), 2, 'at reading step 2');
+  assert.equal(tl.revealedAt(6525), 3, 'at reading step 3');
+});
+
+test('wallForMotion inverts motionAt at every step boundary', () => {
+  const tl = createTimeline({
+    physSteps: 3,
+    readSteps: 3,
+    stepMs: 1350,
+    readMs: 825,
+    pauseMs: 500,
+  });
+  for (const tick of tl.ticks) {
+    const w = tl.wallForMotion(tick.motionMs);
+    close(tl.motionAt(w), tick.motionMs, `round-trip tick ${tick.index}`);
+  }
+});
+
+test('zero-duration reduced-motion timeline completes instantly', () => {
+  const tl = createTimeline({
+    physSteps: 3,
+    readSteps: 3,
+    stepMs: 0,
+    readMs: 0,
+    pauseMs: 0,
+  });
+  assert.equal(tl.totalWallMs, 0);
+  assert.equal(tl.motionTotalMs, 0);
+  assert.equal(tl.revealedAt(0), 3);
 });

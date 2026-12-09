@@ -208,10 +208,30 @@ input[type=text]:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(95,2
 .btn:disabled{opacity:.4;cursor:default}
 .btn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 input[type=range]{
-  flex:1 1 120px;min-width:100px;
   accent-color:var(--accent);
   background:transparent;
 }
+.scrub-wrap{
+  flex:1 1 120px;min-width:100px;
+  display:flex;flex-direction:column;justify-content:center;
+}
+.scrub-wrap input[type=range]{width:100%;margin:0}
+.scrub-ticks{
+  position:relative;height:8px;margin:2px 7px 0;
+}
+.scrub-tick{
+  position:absolute;top:0;width:2px;height:6px;
+  transform:translateX(-50%);
+  border-radius:1px;
+  background:var(--ink-3);opacity:.55;
+  cursor:pointer;
+  transition:background .15s,opacity .15s,height .15s;
+}
+.scrub-tick.is-read{background:var(--accent-2);opacity:.45}
+.scrub-tick.done{background:var(--accent);opacity:.85}
+.scrub-tick.is-read.done{background:var(--accent-2);opacity:.85}
+.scrub-tick.current{height:8px;background:var(--accent);opacity:1}
+.scrub-tick.is-read.current{background:var(--accent-2);opacity:1}
 .stepno{font-family:var(--mono);font-size:11.5px;color:var(--ink-3);min-width:56px;text-align:right}
 
 /* --------------------------------------------------------------- step list */

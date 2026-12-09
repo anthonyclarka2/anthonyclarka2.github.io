@@ -134,5 +134,120 @@
     };
   }
 
-  return { easeInOut, positionAt, createTween };
+  /**
+   * Playback timeline combining physical moves and reading callouts with a
+   * brief pause on every interior step tick.
+   */
+  function createTimeline(options) {
+    const o = options || {};
+    const physSteps = o.physSteps || 0;
+    const readSteps = o.readSteps || 0;
+    const stepMs = o.stepMs === undefined ? 1350 : o.stepMs;
+    const readMs = o.readMs === undefined ? 825 : o.readMs;
+    const pauseMs = o.pauseMs === undefined ? 500 : o.pauseMs;
+    const totalSteps = physSteps + readSteps;
+
+    const stepTimes = [0];
+    for (let k = 1; k <= physSteps; k++) stepTimes.push(k * stepMs);
+    const physTotalMs = physSteps * stepMs;
+    for (let r = 1; r <= readSteps; r++) stepTimes.push(physTotalMs + r * readMs);
+    const motionTotalMs = stepTimes[totalSteps] || 0;
+
+    const ticks = stepTimes.map((motionMs, index) => ({
+      index,
+      motionMs,
+      fraction: motionTotalMs > 0
+        ? motionMs / motionTotalMs
+        : (totalSteps > 0 ? index / totalSteps : 0),
+      kind: index > physSteps ? 'read' : 'move',
+    }));
+
+    const segments = [];
+    let wallCursor = 0;
+    for (let k = 0; k < totalSteps; k++) {
+      const segMs = k < physSteps ? stepMs : readMs;
+      const holdMs = k + 1 < totalSteps ? pauseMs : 0;
+      segments.push({
+        index: k,
+        motionStart: stepTimes[k],
+        motionEnd: stepTimes[k + 1],
+        wallStart: wallCursor,
+        wallMoveEnd: wallCursor + segMs,
+        wallEnd: wallCursor + segMs + holdMs,
+      });
+      wallCursor += segMs + holdMs;
+    }
+    const totalWallMs = wallCursor;
+
+    function motionAt(wallMs) {
+      if (totalSteps === 0 || totalWallMs <= 0) return motionTotalMs;
+      const w = Math.max(0, Math.min(wallMs, totalWallMs));
+      for (const seg of segments) {
+        if (w < seg.wallMoveEnd) {
+          return seg.motionStart + (w - seg.wallStart);
+        }
+        if (w <= seg.wallEnd) {
+          return seg.motionEnd;
+        }
+      }
+      return motionTotalMs;
+    }
+
+    function isPausedAt(wallMs) {
+      if (totalSteps === 0 || totalWallMs <= 0) return false;
+      const w = Math.max(0, Math.min(wallMs, totalWallMs));
+      for (const seg of segments) {
+        if (w >= seg.wallMoveEnd && w < seg.wallEnd) return true;
+      }
+      return false;
+    }
+
+    function wallForMotion(motionMs) {
+      if (totalSteps === 0 || totalWallMs <= 0) return 0;
+      const m = Math.max(0, Math.min(motionMs, motionTotalMs));
+      for (const seg of segments) {
+        if (m <= seg.motionEnd + 1e-9) {
+          return seg.wallStart + (m - seg.motionStart);
+        }
+      }
+      return totalWallMs;
+    }
+
+    function revealedAt(motionMs) {
+      if (readSteps <= 0) return 0;
+      if (readMs <= 0) return motionMs >= physTotalMs ? readSteps : 0;
+      const EPS = 5;
+      if (motionMs < physTotalMs + readMs - EPS) return 0;
+      return Math.min(readSteps, Math.floor((motionMs - physTotalMs + EPS) / readMs));
+    }
+
+    function stepIndexAt(motionMs) {
+      const EPS = 5;
+      const phys = stepMs > 0
+        ? Math.min(physSteps, Math.floor((Math.min(motionMs, physTotalMs) + EPS) / stepMs))
+        : (motionMs >= physTotalMs ? physSteps : 0);
+      return phys + revealedAt(motionMs);
+    }
+
+    return {
+      physSteps,
+      readSteps,
+      totalSteps,
+      stepMs,
+      readMs,
+      pauseMs,
+      stepTimes,
+      physTotalMs,
+      motionTotalMs,
+      totalWallMs,
+      ticks,
+      motionAt,
+      isPausedAt,
+      wallForMotion,
+      revealedAt,
+      stepIndexAt,
+    };
+  }
+
+  return { easeInOut, positionAt, createTween, createTimeline };
 });

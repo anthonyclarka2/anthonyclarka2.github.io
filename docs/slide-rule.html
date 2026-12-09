@@ -92,8 +92,11 @@
         <button type="button" id="step-back" class="btn" aria-label="Previous step">&#9664;</button>
         <button type="button" id="step-fwd" class="btn" aria-label="Next step">&#9654;</button>
         <button type="button" id="replay" class="btn">Replay</button>
-        <input type="range" id="scrub" min="0" max="1000" value="0" step="1"
-               aria-label="Scrub through the animation">
+        <div class="scrub-wrap">
+          <input type="range" id="scrub" min="0" max="1000" value="0" step="1"
+                 aria-label="Scrub through the animation">
+          <div class="scrub-ticks" id="scrub-ticks" aria-hidden="true"></div>
+        </div>
         <span class="stepno" id="stepno">&mdash;</span>
       </div>
     </div>
