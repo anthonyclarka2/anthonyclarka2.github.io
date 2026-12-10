@@ -148,6 +148,7 @@ The current CSP sets `img-src 'none'`. Inline article SVGs at build time via a c
 
 - **Tasks:**
   - Standardize the `src/tools/<slug>/` blueprint for `slide-rule`, `pq-monitor` (complete — see `plans/PQ-MONITOR.md` for the scheduled GitHub Actions collector and `connect-src 'none'` static snapshot), and future tools or games (shared shell, keyboard/ARIA checklist, auto-generated `accessible.html` manual and `index.html.md`).
+  - Build the [slide rule tutorial](SLIDE-RULE-TUTORIAL.md) as an Eleventy companion with shared simulator geometry and visual, plain HTML, and Markdown views (implemented on `codex/slide-rule-tutorial`).
   - Optional release automation to pull upstream `README.md` or `docs/` from project repositories (`keytog`, `sothspell`, `getael`) on release.
 - **Exit criteria:** New tools/games drop into `src/tools/<slug>/` with zero boilerplate duplication and automatic `/llms.txt`, `/llms-full.txt`, `accessible.html`, and Standard.site overview registration.
 

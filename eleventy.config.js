@@ -35,7 +35,7 @@ function sortByOrder(items) {
   });
 }
 
-function buildStructuredLlmsTxt(site, landing, tools, collections) {
+function buildStructuredLlmsTxt(site, landing, tools, collections, tutorial) {
   const projects = sortByOrder(collections.projects);
   const docs = sortByOrder(collections.docs);
   const articles = sortByOrder(collections.articles);
@@ -91,18 +91,25 @@ function buildStructuredLlmsTxt(site, landing, tools, collections) {
     },
     {
       heading: 'Tools',
-      entries: Object.values(tools).map((tool) => ({
-        title: tool.title,
-        path: `/${tool.slug}/index.html.md`,
-        description: tool.description,
-      })),
+      entries: [
+        ...Object.values(tools).map((tool) => ({
+          title: tool.title,
+          path: `/${tool.slug}/index.html.md`,
+          description: tool.description,
+        })),
+        {
+          title: tutorial.title,
+          path: '/slide-rule/tutorial/index.html.md',
+          description: tutorial.description,
+        },
+      ],
     },
   ];
 
   return renderLlmsTxt(site, sections);
 }
 
-function buildStructuredLlmsFullTxt(site, landing, tools, collections) {
+function buildStructuredLlmsFullTxt(site, landing, tools, collections, tutorial) {
   const projects = sortByOrder(collections.projects);
   const docs = sortByOrder(collections.docs);
   const articles = sortByOrder(collections.articles);
@@ -114,6 +121,7 @@ function buildStructuredLlmsFullTxt(site, landing, tools, collections) {
     ...docs.map((item) => renderMultiOutputMarkdown(item, site, { transformBody: expandSvgShortcodesInMarkdown })),
     ...articles.map((item) => renderMultiOutputMarkdown(item, site, { transformBody: expandSvgShortcodesInMarkdown })),
     ...Object.values(tools).map((tool) => renderToolMarkdown(tool, site)),
+    tutorial.source,
   ];
 
   return renderLlmsFullTxt(site, sections);
@@ -123,8 +131,17 @@ module.exports = function (eleventyConfig) {
   // Never publish internal authoring README docs into _site/.
   eleventyConfig.ignores.add('src/**/README.md');
 
+  const tutorialDir = 'src/tools/slide-rule/tutorial';
+  const tutorialSource = `${tutorialDir}/lessons.md`;
+  eleventyConfig.ignores.add(tutorialSource);
+  eleventyConfig.addWatchTarget(tutorialSource);
+
   // Explicit allowlist passthrough keeps source files, drafts, and manifests out of _site/.
   eleventyConfig.addPassthroughCopy({ 'src/static/CNAME': 'CNAME' });
+  eleventyConfig.addPassthroughCopy({
+    [`${tutorialDir}/tutorial.css`]: 'slide-rule/tutorial/tutorial.css',
+    [`${tutorialDir}/tutorial.js`]: 'slide-rule/tutorial/tutorial.js',
+  });
   eleventyConfig.addPassthroughCopy({
     'src/static/.well-known/site.standard.publication': '.well-known/site.standard.publication',
   });
