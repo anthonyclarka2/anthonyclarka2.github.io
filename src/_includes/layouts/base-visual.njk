@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!--
+    Strict Content-Security-Policy (no inline script or style execution):
+    All scripts and styles live in external local files under /assets/.
+  -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'none'; font-src 'none'; connect-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>{{ pageTitle or title }}</title>
+  <meta name="description" content="{{ pageDescription or description }}">
+  <script src="{{ assetPrefix or '.' }}/assets/theme.js"></script>
+  {%- if publicationUri %}
+  <link rel="site.standard.publication" href="{{ publicationUri }}">
+  {%- endif %}
+  {%- if standardSiteEligible and standardSiteRkey %}
+  <link rel="site.standard.document" href="at://did:plc:lp2lwdajhchgtga2hcrros26/site.standard.document/{{ standardSiteRkey }}">
+  {%- endif %}
+  <link rel="alternate" type="text/markdown" href="./index.html.md">
+  <link rel="stylesheet" href="{{ assetPrefix or '.' }}/assets/site.css">
+  {%- if extraCss %}
+  <link rel="stylesheet" href="{{ extraCss }}">
+  {%- endif %}
+</head>
+<body>
+  <a class="skip-link" href="#{{ skipTarget or 'main-content' }}">{{ skipLabel or 'Skip to main content' }}</a>
+
+  {%- if includeSprite %}
+  {% include "partials/svg-sprite.njk" %}
+  {%- endif %}
+
+  <div class="page-shell">
+    {% include "partials/topbar.njk" %}
+
+{{ content | safe }}
+
+    <footer class="site-footer">
+      <span>{{ footerText or 'Static HTML · Zero trackers · Auto light/dark' }}</span>
+      <a href="{{ footerLinkHref or './accessible.html' }}">{{ footerLinkLabel or 'Low-vision & screen-reader plain page' }}</a>
+    </footer>
+  </div>
+
+  <script src="{{ assetPrefix or '.' }}/assets/site.js" defer></script>
+  {%- if extraJs %}
+  <script src="{{ extraJs }}" defer></script>
+  {%- endif %}
+</body>
+</html>

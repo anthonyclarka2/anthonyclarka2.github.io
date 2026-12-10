@@ -3,9 +3,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { CHALLENGES, evaluateChallenge } = require('../../docs/slide-rule/challenge.js');
-const { geometry } = require('../../docs/slide-rule/geometry.js');
-const rule669 = require('../../docs/slide-rule/rule669.js');
+const { CHALLENGES, evaluateChallenge } = require('../../src/tools/slide-rule/challenge.js');
+const { geometry } = require('../../src/tools/slide-rule/geometry.js');
+const rule669 = require('../../src/tools/slide-rule/rule669.js');
 
 const g = geometry({ axisPx: rule669.AXIS_W, decades: 1 });
 

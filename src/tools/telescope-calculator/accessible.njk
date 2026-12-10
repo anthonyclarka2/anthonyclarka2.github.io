@@ -1,0 +1,62 @@
+---
+layout: layouts/base-accessible.njk
+permalink: /telescope-calculator/accessible.html
+assetPrefix: ".."
+footerText: "jarvisclark.com · Hampshire, UK · Plain accessible overview (zero JavaScript)"
+footerLinkHref: ./index.html
+footerLinkLabel: Interactive calculator
+plainNav:
+  - href: ../accessible.html
+    label: Return to accessible home
+  - href: ./index.html
+    label: Launch interactive calculator
+  - href: "#controls"
+    label: Controls
+  - href: "#formulas"
+    label: Formulas
+  - href: "#references"
+    label: References
+eleventyComputed:
+  standardSiteEligible: "{{ tools.telescopeCalculator.standardSiteEligible }}"
+  standardSiteRkey: "{{ tools.telescopeCalculator.standardSiteRkey }}"
+  pageTitle: "{{ tools.telescopeCalculator.accessibleTitle }}"
+  pageDescription: "{{ tools.telescopeCalculator.description }}"
+---
+      <h1>{{ tools.telescopeCalculator.title }}</h1>
+      <p>
+        {{ tools.telescopeCalculator.summary }}
+      </p>
+      <p>
+        This is the zero-JavaScript overview and reference page. To run live calculations and view the log-log plot, open the <a href="./index.html">interactive calculator</a> (which includes keyboard navigation, ARIA live announcements, and Low-Vision Mode).
+      </p>
+
+      <h2 id="controls">Inputs and Controls</h2>
+      {%- for group in tools.telescopeCalculator.controls %}
+      <h3>{{ group.section }}</h3>
+      <ul>
+        {%- for item in group.items %}
+        <li>{{ item }}</li>
+        {%- endfor %}
+      </ul>
+      {%- endfor %}
+
+      <h2 id="formulas">Formulas and Physics</h2>
+      <ul>
+        {%- for formula in tools.telescopeCalculator.formulas %}
+        <li><strong>{{ formula.eq }}</strong> — {{ formula.note }}</li>
+        {%- endfor %}
+      </ul>
+
+      <h3>Physical Caveats and Units</h3>
+      <ul>
+        {%- for note in tools.telescopeCalculator.notes %}
+        <li>{{ note }}</li>
+        {%- endfor %}
+      </ul>
+
+      <h2 id="references">References</h2>
+      <ul>
+        {%- for ref in tools.telescopeCalculator.references %}
+        <li><a href="{{ ref.href }}" rel="noopener noreferrer">{{ ref.title }}</a></li>
+        {%- endfor %}
+      </ul>

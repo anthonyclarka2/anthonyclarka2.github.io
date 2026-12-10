@@ -1,0 +1,18 @@
+    <header class="topbar">
+      {%- if isSubpage %}
+      <a class="brand-mark brand-link" href="{{ assetPrefix or '..' }}/">
+        <span class="prism-pill" aria-hidden="true"></span>
+        <span>← jarvisclark.com</span>
+      </a>
+      {%- else %}
+      <div class="brand-mark">
+        <span class="prism-pill" aria-hidden="true"></span>
+        <span>jarvisclark.com</span>
+      </div>
+      {%- endif %}
+      <nav class="topbar-nav" aria-label="Display and accessibility controls">
+        <button type="button" id="theme-toggle" class="ctrl-btn">Theme: Auto</button>
+        <button type="button" id="a11y-toggle" class="ctrl-btn" aria-pressed="false">Low-Vision Mode</button>
+        <a class="ctrl-link" href="{{ plainHref }}">{{ plainLabel }}</a>
+      </nav>
+    </header>

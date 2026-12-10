@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { camera, easeInOutCubic, fitBox, ruleAspect } = require('../../docs/slide-rule/camera.js');
+const { camera, easeInOutCubic, fitBox, ruleAspect } = require('../../src/tools/slide-rule/camera.js');
 
 // Expected values are worked examples with independently known answers (the
 // arithmetic itself), never the clamp expressions the module implements. A test

@@ -3,8 +3,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const rule = require('../../docs/slide-rule/rule669.js');
-const { geometry } = require('../../docs/slide-rule/geometry.js');
+const rule = require('../../src/tools/slide-rule/rule669.js');
+const { geometry } = require('../../src/tools/slide-rule/geometry.js');
 
 // The rule as the app builds it: one decade, the instrument's own axis.
 const RULE = { axisPx: rule.AXIS_W, decades: 1 };

@@ -3,10 +3,10 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const render = require('../../docs/slide-rule/render.js');
-const rule669 = require('../../docs/slide-rule/rule669.js');
-const { geometry } = require('../../docs/slide-rule/geometry.js');
-const { plan } = require('../../docs/slide-rule/plan.js');
+const render = require('../../src/tools/slide-rule/render.js');
+const rule669 = require('../../src/tools/slide-rule/rule669.js');
+const { geometry } = require('../../src/tools/slide-rule/geometry.js');
+const { plan } = require('../../src/tools/slide-rule/plan.js');
 
 const RULE = { axisPx: rule669.AXIS_W, decades: 1 };
 const g = geometry(RULE);

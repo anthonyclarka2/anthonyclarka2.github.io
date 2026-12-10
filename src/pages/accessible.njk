@@ -1,0 +1,60 @@
+---
+layout: layouts/base-accessible.njk
+permalink: /accessible.html
+footerText: "jarvisclark.com · Hampshire, UK · Plain accessible HTML (zero JavaScript)"
+footerLinkHref: ./index.html
+footerLinkLabel: Visual version
+plainNav:
+  - href: ./index.html
+    label: Return to visual version (index.html)
+  - href: "#tools"
+    label: Tools
+  - href: "#open-source"
+    label: Open Source
+  - href: "./projects/accessible.html"
+    label: Project Pages
+  - href: "./docs/site/accessible.html"
+    label: Site Docs
+  - href: "./articles/accessible.html"
+    label: Articles
+  - href: "#contact"
+    label: Contact
+eleventyComputed:
+  pageTitle: "{{ landing.accessibleTitle }}"
+  pageDescription: "{{ landing.accessibleDescription }}"
+---
+      <h1>{{ landing.about.name }}</h1>
+      <p>
+        {{ landing.about.bio | safe }}
+      </p>
+
+      <h2 id="tools">Interactive Tools</h2>
+      <ul>
+        {%- for tool in landing.tools %}
+        <li>
+          <a href="{{ tool.href }}">{{ tool.title }}</a>
+          — {{ tool.description }}
+          (<a href="./telescope-calculator/accessible.html">Accessible overview</a>)
+        </li>
+        {%- endfor %}
+      </ul>
+
+      <h2 id="open-source">Public Open Source Projects</h2>
+      <ul>
+        {%- for project in collections.projects | sortByOrder %}
+        <li>
+          <a href="{{ project.data.repoUrl }}" rel="noopener noreferrer">{{ project.data.title }} ({{ project.data.language }})</a>
+          — {{ project.data.description }}
+          (<a href=".{{ project.data.basePath }}accessible.html">Project page</a>)
+        </li>
+        {%- endfor %}
+      </ul>
+
+      <h2 id="contact">Contact</h2>
+      <ul>
+        {%- for contact in landing.contacts %}
+        <li>
+          <a href="{{ contact.href }}"{% if contact.external %} rel="noopener noreferrer"{% endif %}>{{ contact.plainLabel }}</a>
+        </li>
+        {%- endfor %}
+      </ul>

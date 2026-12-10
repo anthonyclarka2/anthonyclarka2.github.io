@@ -1,0 +1,83 @@
+{
+  "title": "Anthony Clark — jarvisclark.com",
+  "accessibleTitle": "Anthony Clark — Accessible Plain Page — jarvisclark.com",
+  "description": "Personal site of Anthony Clark — Sysadmin and DevOps engineer in Hampshire, UK. Interactive tools, public open source projects, and contact details.",
+  "accessibleDescription": "Low-vision and screen-reader friendly plain HTML version of Anthony Clark's landing page at jarvisclark.com.",
+  "about": {
+    "name": "Anthony Clark",
+    "bio": "Hello, I'm Anthony. I'm a Sysadmin and DevOps engineer who codes, and I'm based in Hampshire in the UK. I'm currently exploring LLMs and building all the ideas I've had over the years. I'm looking for work, let's connect!"
+  },
+  "contacts": [
+    {
+      "label": "anthonyclarka2@gmail.com",
+      "sub": "",
+      "href": "mailto:anthonyclarka2@gmail.com",
+      "external": false,
+      "icon": "#ic-comms",
+      "color": "ic-apricot",
+      "plainLabel": "Email: anthonyclarka2@gmail.com"
+    },
+    {
+      "label": "GitHub",
+      "sub": "· @anthonyclarka2",
+      "href": "https://github.com/anthonyclarka2",
+      "external": true,
+      "icon": "#ic-comms",
+      "color": "ic-sage",
+      "plainLabel": "GitHub: github.com/anthonyclarka2 (@anthonyclarka2)"
+    },
+    {
+      "label": "Bluesky",
+      "sub": "· @zip.mu.social",
+      "href": "https://bsky.app/profile/zip.mu.social",
+      "external": true,
+      "icon": "#ic-comms",
+      "color": "ic-blue",
+      "plainLabel": "Bluesky: @zip.mu.social"
+    },
+    {
+      "label": "LinkedIn",
+      "sub": "· /in/anthonyclarka2",
+      "href": "https://www.linkedin.com/in/anthonyclarka2/",
+      "external": true,
+      "icon": "#ic-comms",
+      "color": "ic-plum",
+      "plainLabel": "LinkedIn: linkedin.com/in/anthonyclarka2"
+    },
+    {
+      "label": "sifa.id",
+      "sub": "· zip.mu.social",
+      "href": "https://sifa.id/p/zip.mu.social",
+      "external": true,
+      "icon": "#ic-comms",
+      "color": "ic-coral",
+      "plainLabel": "sifa.id: sifa.id/p/zip.mu.social"
+    }
+  ],
+  "tools": [
+    {
+      "title": "Interplanetary Telescope Resolution Calculator",
+      "description": "Compare diffraction-limited resolving power for single dishes and interferometers across solar system distances.",
+      "href": "./telescope-calculator/",
+      "cta": "Launch Calculator →",
+      "icon": "#ic-telescope",
+      "color": "ic-apricot"
+    },
+    {
+      "title": "Post-Quantum Cryptography Monitor",
+      "description": "Visitor-isolated readiness tracker for PQ key exchange and signing across Git/SSH, TLS, DNS, Email, and Messaging/VPNs.",
+      "href": "./pq-monitor/",
+      "cta": "Open Monitor →",
+      "icon": "#ic-key",
+      "color": "ic-sage"
+    },
+    {
+      "title": "K&E 4181-3 Slide Rule Simulator",
+      "description": "Step-by-step SVG simulation of a 10-inch duplex slide rule with guided reading highlights, X-Ray distances, and bench challenges.",
+      "href": "./slide-rule/",
+      "cta": "Open Slide Rule →",
+      "icon": "#ic-nodes",
+      "color": "ic-blue"
+    }
+  ]
+}

@@ -112,7 +112,8 @@ button:focus-visible {
   top: 12px;
 }
 
-.page-shell.rule-shell {
+.page-shell.rule-shell,
+.page-shell.calc-shell {
   max-width: 1180px;
   margin: 0 auto;
   padding: 20px 18px 48px;
