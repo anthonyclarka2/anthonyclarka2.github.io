@@ -1,162 +1,218 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<!--
-  Content-Security-Policy (defence in depth).
-
-  This page is no longer a single self-contained document: geometry, parser,
-  planner, tween and renderer are separate modules under docs/slide-rule/, so
-  script-src and style-src gain 'self' alongside 'unsafe-inline'. Everything
-  else stays denied: no network, no plugins, no framing, no form posts. The rule
-  is inline SVG, so img-src can remain 'none' -- there are no raster assets.
-
-  Note that frame-ancestors is ignored in a meta tag; send that one as an HTTP
-  header if you host this on a web server.
--->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'none'; connect-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'">
-<title>Slide Rule</title>
-<link rel="stylesheet" href="slide-rule/slide-rule.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!--
+    Strict Content-Security-Policy (no inline script or style execution):
+    All scripts and styles live in external local files under slide-rule/.
+  -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'none'; connect-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Slide Rule — K&amp;E 4181-3 Mechanical Calculator</title>
+  <meta name="description" content="An interactive, step-by-step SVG simulation of a 10-inch K&amp;E 4181-3 Log Log Duplex Decitrig slide rule.">
+  <script src="slide-rule/theme.js?v=5"></script>
+  <link rel="stylesheet" href="slide-rule/slide-rule.css?v=5">
 </head>
 <body>
-<header>
-  <h1>Slide rule <span class="thin">&mdash; a mechanical calculator, animated</span></h1>
-  <p class="sub">
-    Type a calculation and watch a real slide rule perform it, one move at a time.
-    Everything the rule can do, it does by counting distances along a logarithmic
-    scale. Everything it cannot do, it says so.
-  </p>
-</header>
+  <a class="skip-link" href="#rule-panel">Skip to the slide rule</a>
 
-<!-- Mobile puts the entry behind this handle so the rule keeps the screen
-     while a calculation runs. Dragging it downward opens the drawer. -->
-<div class="drawer-handle" id="drawer-handle" role="button" tabindex="0"
-     aria-label="Drag down to enter a calculation" aria-expanded="false">
-  <span class="drawer-grip"></span><span>Drag down for a calculation</span>
-</div>
+  <!-- Mobile puts the entry behind this handle so the rule keeps the screen
+       while a calculation runs. Dragging it downward opens the drawer. -->
+  <div class="drawer-handle" id="drawer-handle" role="button" tabindex="0"
+       aria-controls="expr-panel" aria-label="Toggle calculation drawer" aria-expanded="false">
+    <span class="drawer-grip" aria-hidden="true"></span><span>Calculation drawer</span>
+  </div>
 
-<div class="stack">
-  <!-- The calculation sits above the rule, not beside it. A slide rule is read
-       by setting and reading, and keeping the entry and the result in one band
-       above the instrument means the eye moves down to the rule once and stays
-       there, rather than travelling sideways to a column. -->
-  <section class="panel expr-panel" id="expr-panel">
-    <div class="expr-entry">
-      <h2>Calculation</h2>
-      <label class="lab" for="expr"><span>Expression</span><span class="hint" id="parse-note"></span></label>
-      <input type="text" id="expr" value="2.5 * 3.7" spellcheck="false" autocomplete="off"
-             aria-describedby="err">
-      <div id="err" class="err" role="alert" hidden></div>
-      <div class="chips" id="chips"></div>
-    </div>
+  <div class="page-shell rule-shell">
+    <header class="topbar">
+      <a class="brand-mark brand-link" href="index.html">
+        <span class="prism-pill" aria-hidden="true"></span>
+        <span>&larr; jarvisclark.com</span>
+      </a>
+      <nav class="topbar-nav" aria-label="Display and accessibility controls">
+        <button type="button" id="theme-toggle" class="ctrl-btn">Theme: Auto</button>
+        <button type="button" id="a11y-toggle" class="ctrl-btn" aria-pressed="false">Low-Vision Mode</button>
+      </nav>
+    </header>
 
-    <div class="expr-outcome">
-      <div class="big" id="result-card">
-        <div class="k"><span id="result-label">Result</span><span class="tag" id="result-tag"></span></div>
-        <div class="val" id="result-val">&mdash;</div>
-        <div class="subv" id="result-sub"></div>
-      </div>
-      <div id="limits"></div>
-      <div id="notes"></div>
-    </div>
-  </section>
-
-  <section class="steps">
-    <div class="panel minimap-strip">
-      <h2>Overview</h2>
-      <svg id="minimap" role="img"
-           aria-label="The whole rule, showing the slide position and what the main view is showing"></svg>
-      <div class="face-switch">
-        <button type="button" class="chip on" data-face="front">Front</button>
-        <button type="button" class="chip" data-face="back">Back</button>
-      </div>
-      <p class="face-note" id="face-note" hidden></p>
-    </div>
-
-    <div class="panel" id="rule-panel">
-      <h2>The rule</h2>
-      <div class="rule-landscape">
-        <div class="rule-wrap">
-          <svg id="rule" role="img" aria-labelledby="rule-title rule-desc">
-            <title id="rule-title">K&amp;E 4181-3 slide rule</title>
-            <desc id="rule-desc">A ten inch log-log duplex slide rule. The fixed
-            scale plate carries the rows above and below; the sliding plate
-            carries the band in the middle. A glass cursor with a metal surround
-            reads across both.</desc>
-          </svg>
+    <main id="main" class="stack">
+      <section class="win" aria-labelledby="intro-heading">
+        <h2 id="intro-heading" class="win-tab tab-apricot">00 &middot; Mechanical Calculator</h2>
+        <div class="win-card">
+          <h1 class="rule-title">Slide rule <span class="thin">&mdash; K&amp;E 4181-3, animated</span></h1>
+          <p class="rule-sub">
+            Type a calculation and watch a 10-inch Log Log Duplex Decitrig slide rule perform it,
+            one move and reading mark at a time, or drag the slide and cursor yourself.
+          </p>
+          <div class="rb-rule" aria-hidden="true"></div>
         </div>
-      </div>
-      <div class="transport">
-        <button type="button" id="play" class="btn">Play</button>
-        <button type="button" id="step-back" class="btn" aria-label="Previous step">&#9664;</button>
-        <button type="button" id="step-fwd" class="btn" aria-label="Next step">&#9654;</button>
-        <button type="button" id="replay" class="btn">Replay</button>
-        <div class="scrub-wrap">
-          <input type="range" id="scrub" min="0" max="1000" value="0" step="1"
-                 aria-label="Scrub through the animation">
-          <div class="scrub-ticks" id="scrub-ticks" aria-hidden="true"></div>
+      </section>
+
+      <section class="win" id="expr-win" aria-labelledby="calc-heading">
+        <h2 id="calc-heading" class="win-tab tab-citrus">01 &middot; Calculation</h2>
+        <div class="win-card expr-panel" id="expr-panel">
+          <div class="expr-entry">
+            <label class="lab" for="expr">
+              <span>Expression</span>
+              <span class="lab-actions">
+                <span class="hint" id="parse-note"></span>
+                <button type="button" id="copy-link" class="ctrl-btn copy-btn">Copy link</button>
+              </span>
+            </label>
+            <input type="text" id="expr" value="2.5 * 3.7" spellcheck="false" autocomplete="off"
+                   aria-describedby="err">
+            <div id="err" class="err" role="alert" hidden></div>
+            <div class="chips" id="chips"></div>
+          </div>
+
+          <div class="expr-outcome">
+            <div class="result-box" id="result-card" aria-live="polite">
+              <div class="k"><span id="result-label">Result</span><span class="tag" id="result-tag"></span></div>
+              <div class="val" id="result-val">&mdash;</div>
+              <div class="subv" id="result-sub"></div>
+            </div>
+            <div id="limits"></div>
+            <div id="notes"></div>
+          </div>
         </div>
-        <span class="stepno" id="stepno">&mdash;</span>
-      </div>
-    </div>
+      </section>
 
-    <div class="panel" id="working">
-      <h2>Working</h2>
-      <ol class="log" id="log"></ol>
-    </div>
+      <section class="win" aria-labelledby="overview-heading">
+        <h2 id="overview-heading" class="win-tab tab-blue">02 &middot; Overview</h2>
+        <div class="win-card minimap-strip">
+          <svg id="minimap" role="img"
+               aria-label="The whole rule, showing the slide position and what the main view is showing"></svg>
+          <div class="face-switch">
+            <button type="button" class="chip on" data-face="front" aria-pressed="true">Front</button>
+            <button type="button" class="chip" data-face="back" aria-pressed="false">Back</button>
+          </div>
+          <p class="face-note" id="face-note" aria-live="polite" hidden></p>
+        </div>
+      </section>
 
-    <div class="panel" id="about">
-      <h2>Why this instrument is interesting</h2>
-      <p>
-        A slide rule has no gears, no digits and no memory. It is two sticks of
-        wood with numbers printed on them, and it multiplies because the distance
-        from 1 to 2 is the same on every logarithmic scale, so setting one stick's
-        1 against a number and reading another number against the stock adds
-        their logarithms &mdash; which is what multiplication is.
-      </p>
-      <p>
-        That single idea buys multiplication, division, squares, roots, cubes,
-        common logarithms, sines and tangents. It buys none of addition, because
-        there is no scale that adds a distance to another.
-      </p>
-      <p>
-        Sines are read against <strong>D</strong>, and surprise most people when
-        they first see it: D carries <em>ten times</em> the sine, so sin&nbsp;30&deg;
-        sits over D's 5 rather than D's 0.5. The rule is one decade long and a
-        sine never exceeds one, so the reader places the decimal point &mdash;
-        which is what an instrument of this period asks of them. There is no
-        cosine scale either: cos&nbsp;60&deg; is read as sin&nbsp;30&deg;, the
-        sine of the complement.
-      </p>
-      <p>
-        The log-log rows are the cleverest thing on it. They graduate the
-        logarithm of the logarithm, so a single turn of the slide raises a number
-        to any power instead of only squaring and cubing it, and the same rows
-        printed below one run backwards, which is how the rule divides by a
-        number below one in one setting.
-      </p>
-      <p class="caveat">
-        One decade is short. An operand outside 1 to 10 is brought down to its own
-        mantissa and the decades are carried in the reader's head; the narration
-        says so whenever it happens. A product past ten is read against the
-        right-hand index of C instead of the left, and a quotient below one is
-        read the same way round, one place smaller.
-      </p>
-    </div>
-  </section>
-</div>
+      <section class="win" id="rule-panel" aria-labelledby="rule-heading">
+        <h2 id="rule-heading" class="win-tab tab-sage">03 &middot; The Rule</h2>
+        <div class="win-card rule-card">
+          <div class="mode-bar" role="toolbar" aria-label="Rule display modes">
+            <button type="button" id="toggle-guided" class="chip on" aria-pressed="true">Guided steps</button>
+            <button type="button" id="toggle-xray" class="chip" aria-pressed="false">Log distance X-Ray</button>
+            <button type="button" id="toggle-loupe" class="chip" aria-pressed="false">3&times; Loupe</button>
+            <button type="button" id="toggle-challenge" class="chip" aria-pressed="false">Bench Challenge</button>
+            <span class="live-readout" id="live-readout" aria-live="polite"></span>
+          </div>
 
-<!-- The modules are loaded with a cache-busting query because a plain
-     http.server revalidates lazily and a stale geometry module silently renders
-     a rule whose graduations no longer match the ones the planner aims at. -->
-<script src="slide-rule/geometry.js"></script>
-<script src="slide-rule/parser.js"></script>
-<script src="slide-rule/plan.js"></script>
-<script src="slide-rule/tween.js"></script>
-<script src="slide-rule/camera.js"></script>
-<script src="slide-rule/rule669.js"></script>
-<script src="slide-rule/render.js"></script>
-<script src="slide-rule/app.js"></script>
+          <div id="challenge-panel" class="challenge-panel" hidden>
+            <div class="challenge-head">
+              <strong id="challenge-title">Challenge</strong>
+              <span class="tag" id="challenge-badge">1 / 5</span>
+            </div>
+            <p class="challenge-prompt" id="challenge-prompt"></p>
+            <div class="challenge-actions">
+              <button type="button" id="challenge-check" class="btn">Check reading</button>
+              <button type="button" id="challenge-hint" class="btn">Hint</button>
+              <button type="button" id="challenge-solve" class="btn">Show solution</button>
+              <button type="button" id="challenge-prev" class="btn" aria-label="Previous challenge">&larr; Prev</button>
+              <button type="button" id="challenge-next" class="btn" aria-label="Next challenge">Next &rarr;</button>
+            </div>
+            <p class="challenge-feedback" id="challenge-feedback" aria-live="polite"></p>
+          </div>
+
+          <div class="rule-landscape">
+            <div class="rule-stage" id="rule-stage">
+              <div class="rule-wrap">
+                <svg id="rule" role="img" aria-labelledby="rule-title rule-desc">
+                  <title id="rule-title">K&amp;E 4181-3 slide rule</title>
+                  <desc id="rule-desc">A ten inch log-log duplex slide rule. The fixed
+                  scale plate carries the rows above and below; the sliding plate
+                  carries the band in the middle. A glass cursor with a metal surround
+                  reads across both.</desc>
+                </svg>
+              </div>
+              <svg id="rule-legends" class="rule-legends" aria-hidden="true"></svg>
+              <div id="loupe-lens" class="loupe-lens" hidden aria-hidden="true">
+                <svg id="loupe-svg"></svg>
+              </div>
+            </div>
+          </div>
+          <div class="transport">
+            <button type="button" id="play" class="btn">Play</button>
+            <button type="button" id="step-back" class="btn" aria-label="Previous step">&#9664;</button>
+            <button type="button" id="step-fwd" class="btn" aria-label="Next step">&#9654;</button>
+            <button type="button" id="replay" class="btn">Replay</button>
+            <div class="scrub-wrap">
+              <input type="range" id="scrub" min="0" max="1000" value="0" step="1"
+                     aria-label="Scrub through the animation">
+              <div class="scrub-ticks" id="scrub-ticks" aria-hidden="true"></div>
+            </div>
+            <span class="stepno" id="stepno" aria-live="polite">&mdash;</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="win" id="working" aria-labelledby="working-heading">
+        <h2 id="working-heading" class="win-tab tab-citrus">04 &middot; Working</h2>
+        <div class="win-card">
+          <ol class="log" id="log"></ol>
+        </div>
+      </section>
+
+      <section class="win" id="about" aria-labelledby="about-heading">
+        <h2 id="about-heading" class="win-tab tab-blue">05 &middot; How a Slide Rule Works</h2>
+        <div class="win-card prose-card">
+          <p>
+            A slide rule turns multiplication into adding lengths. Because the scales are spaced
+            logarithmically, the physical distance from 1 to 2 equals the distance from 2 to 4 or
+            from 3 to 6. Lining up the <strong>C</strong> scale's 1 with 3.7 on <strong>D</strong>
+            and moving the hairline to 2.5 on <strong>C</strong> adds those two lengths, landing on
+            9.25 on <strong>D</strong>. Division runs the same alignment in reverse.
+          </p>
+          <p>
+            Adding and subtracting numbers does not work on these scales, since shifting a
+            logarithmic ruler always multiplies or divides the values beneath it.
+          </p>
+          <p>
+            The other rows pair directly against <strong>D</strong> without moving the slide.
+            <strong>A</strong> and <strong>K</strong> compress two and three decades into the same
+            length for squares, cubes, and roots. <strong>L</strong> is linear from 0 to 1 for
+            base-10 logarithms. On the back face, <strong>S</strong> and <strong>T</strong> mark
+            angles whose sines and tangents read on <strong>D</strong> at ten times their value
+            (with <strong>SRT</strong> covering small angles below 5.73&deg; at 100&times;, and red
+            complement markings on <strong>T</strong> reading tangents above 45&deg; on
+            <strong>DI</strong>). Reversing the lookup from <strong>D</strong> or
+            <strong>DI</strong> back to <strong>S</strong>, <strong>T</strong>, or
+            <strong>SRT</strong> gives inverse trig angles.
+          </p>
+          <p>
+            The six log-log scales (<strong>LL1&ndash;LL3</strong> above 1,
+            <strong>LL01&ndash;LL03</strong> below 1) plot <code>log10(|ln v|)</code>. Reading
+            straight across from a log-log row to <strong>D</strong> gives <code>ln(x)</code> or
+            <code>e^x</code>, and setting <strong>C</strong> against a log-log row evaluates
+            <code>x^y</code> for positive or negative exponents in one slide move.
+          </p>
+          <p class="caveat">
+            Because <strong>C</strong> and <strong>D</strong> cover only a single decade (1 to 10),
+            you track the decimal point yourself. When a product runs past 10 or a quotient drops
+            below 1, align with <strong>C</strong>'s right-hand index instead and shift the decimal
+            place by one.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <span>K&amp;E 4181-3 Log Log Duplex Decitrig &middot; Runs offline &middot; Zero dependencies</span>
+      <span><a href="index.html">Back to jarvisclark.com</a></span>
+    </footer>
+  </div>
+
+  <script src="slide-rule/geometry.js?v=5" defer></script>
+  <script src="slide-rule/parser.js?v=5" defer></script>
+  <script src="slide-rule/plan.js?v=5" defer></script>
+  <script src="slide-rule/tween.js?v=5" defer></script>
+  <script src="slide-rule/camera.js?v=5" defer></script>
+  <script src="slide-rule/rule669.js?v=5" defer></script>
+  <script src="slide-rule/render.js?v=6" defer></script>
+  <script src="slide-rule/challenge.js?v=5" defer></script>
+  <script src="slide-rule/app.js?v=8" defer></script>
 </body>
 </html>

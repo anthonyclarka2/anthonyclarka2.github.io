@@ -249,5 +249,194 @@
     };
   }
 
-  return { easeInOut, positionAt, createTween, createTimeline };
+  /**
+   * Playback timeline over a sequence of fine-grained animation beats, pausing
+   * briefly on every interior beat tick and interpolating slide, cursor, focus
+   * circle, zoom, and scale/number highlights.
+   */
+  function createBeatTimeline(beats, opts) {
+    const list = Array.isArray(beats) ? beats : [];
+    const o = opts || {};
+    const scale = o.scale === undefined ? 1 : o.scale;
+    const rawPause = o.pauseMs === undefined ? 500 : o.pauseMs;
+    const pauseMs = scale <= 0 ? 0 : rawPause;
+
+    const stepTimes = [0];
+    for (let k = 0; k < list.length; k++) {
+      const dur = scale <= 0 ? 0 : (list[k].durationMs === undefined ? 900 : list[k].durationMs) * scale;
+      stepTimes.push(stepTimes[k] + dur);
+    }
+    const motionTotalMs = stepTimes[list.length] || 0;
+
+    const ticks = stepTimes.map((motionMs, index) => {
+      const beat = index > 0 ? list[index - 1] : null;
+      return {
+        index,
+        motionMs,
+        fraction: motionTotalMs > 0
+          ? motionMs / motionTotalMs
+          : (list.length > 0 ? index / list.length : 0),
+        kind: beat ? beat.kind : 'start',
+        minor: beat ? !!beat.minor : false,
+        major: beat ? beat.major : -1,
+        label: beat ? (beat.label || '') : 'Start',
+      };
+    });
+
+    const segments = [];
+    let wallCursor = 0;
+    for (let k = 0; k < list.length; k++) {
+      const segMs = stepTimes[k + 1] - stepTimes[k];
+      const holdMs = k + 1 < list.length ? pauseMs : 0;
+      segments.push({
+        index: k,
+        motionStart: stepTimes[k],
+        motionEnd: stepTimes[k + 1],
+        wallStart: wallCursor,
+        wallMoveEnd: wallCursor + segMs,
+        wallEnd: wallCursor + segMs + holdMs,
+      });
+      wallCursor += segMs + holdMs;
+    }
+    const totalWallMs = wallCursor;
+
+    function motionAt(wallMs) {
+      if (list.length === 0 || totalWallMs <= 0) return motionTotalMs;
+      const w = Math.max(0, Math.min(wallMs, totalWallMs));
+      for (const seg of segments) {
+        if (w < seg.wallMoveEnd) return seg.motionStart + (w - seg.wallStart);
+        if (w <= seg.wallEnd) return seg.motionEnd;
+      }
+      return motionTotalMs;
+    }
+
+    function isPausedAt(wallMs) {
+      if (list.length === 0 || totalWallMs <= 0) return false;
+      const w = Math.max(0, Math.min(wallMs, totalWallMs));
+      for (const seg of segments) {
+        if (w >= seg.wallMoveEnd && w < seg.wallEnd) return true;
+      }
+      return false;
+    }
+
+    function wallForMotion(motionMs) {
+      if (list.length === 0 || totalWallMs <= 0) return 0;
+      const m = Math.max(0, Math.min(motionMs, motionTotalMs));
+      for (const seg of segments) {
+        if (m <= seg.motionEnd + 1e-9) {
+          return seg.wallStart + (m - seg.motionStart);
+        }
+      }
+      return totalWallMs;
+    }
+
+    function stepIndexAt(motionMs) {
+      if (list.length === 0) return 0;
+      if (motionTotalMs <= 0) return list.length;
+      const EPS = 5;
+      let reached = 0;
+      for (let k = 1; k <= list.length; k++) {
+        if (motionMs + EPS >= stepTimes[k]) reached = k;
+        else break;
+      }
+      return reached;
+    }
+
+    const restState = () => ({
+      slide: 0,
+      cursor: 0,
+      focusX: 0,
+      focusY: list.length ? (list[0].focusY || 0) : 0,
+      focusOn: false,
+      zoomBlend: 0,
+      activeMajor: -1,
+      introScales: [],
+      answerScale: null,
+      marks: [],
+    });
+
+    const settledFromBeat = (b) => ({
+      slide: b.slide,
+      cursor: b.cursor,
+      focusX: b.focusX,
+      focusY: b.focusY,
+      focusOn: !!b.focusOn,
+      zoomBlend: b.zoomMode === 'overview' ? 0 : 1,
+      activeMajor: b.major,
+      introScales: b.introScales || [],
+      answerScale: b.answerScale || null,
+      marks: b.marks || [],
+    });
+
+    function stateAt(motionMs) {
+      if (list.length === 0) return restState();
+      if (motionTotalMs <= 0 || motionMs >= motionTotalMs - 1e-6) {
+        return settledFromBeat(list[list.length - 1]);
+      }
+      if (motionMs <= 1e-6) return restState();
+
+      let k = 0;
+      while (k < list.length - 1 && motionMs >= stepTimes[k + 1] - 1e-6) {
+        k++;
+      }
+      const segStart = stepTimes[k];
+      const segEnd = stepTimes[k + 1];
+      const segDur = segEnd - segStart;
+      const t = segDur > 0 ? Math.max(0, Math.min(1, (motionMs - segStart) / segDur)) : 1;
+
+      if (t <= 1e-6) {
+        return k === 0 ? restState() : settledFromBeat(list[k - 1]);
+      }
+      if (t >= 1 - 1e-6) {
+        return settledFromBeat(list[k]);
+      }
+
+      const prev = k === 0 ? restState() : settledFromBeat(list[k - 1]);
+      const curr = list[k];
+      const eased = easeInOut(t);
+      const currZoom = curr.zoomMode === 'overview' ? 0 : 1;
+      const startFocusX = !prev.focusOn && curr.focusOn ? curr.focusX : prev.focusX;
+      const startFocusY = !prev.focusOn && curr.focusOn ? curr.focusY : prev.focusY;
+
+      let marks;
+      if (curr.kind === 'mark' || curr.kind === 'read') {
+        marks = t >= 0.15 ? (curr.marks || []) : (curr.major === prev.activeMajor ? prev.marks : []);
+      } else if (curr.kind === 'move') {
+        marks = t >= 0.85 ? (curr.marks || []) : (curr.major === prev.activeMajor ? prev.marks : []);
+      } else {
+        marks = curr.marks || [];
+      }
+
+      return {
+        slide: prev.slide + (curr.slide - prev.slide) * eased,
+        cursor: prev.cursor + (curr.cursor - prev.cursor) * eased,
+        focusX: startFocusX + (curr.focusX - startFocusX) * eased,
+        focusY: startFocusY + (curr.focusY - startFocusY) * eased,
+        focusOn: !!curr.focusOn || (prev.focusOn && t < 0.5),
+        zoomBlend: prev.zoomBlend + (currZoom - prev.zoomBlend) * eased,
+        activeMajor: curr.major,
+        introScales: curr.introScales || [],
+        answerScale: curr.answerScale || null,
+        marks,
+      };
+    }
+
+    return {
+      beats: list,
+      totalSteps: list.length,
+      pauseMs,
+      scale,
+      stepTimes,
+      motionTotalMs,
+      totalWallMs,
+      ticks,
+      motionAt,
+      isPausedAt,
+      wallForMotion,
+      stepIndexAt,
+      stateAt,
+    };
+  }
+
+  return { easeInOut, positionAt, createTween, createTimeline, createBeatTimeline };
 });

@@ -210,14 +210,91 @@ test('an unrepresentable case still reports the true arithmetic', () => {
 
 /* -------------------------------------------------- unsupported for now */
 
-test('inverse trig is refused with an explanation, not guessed at', () => {
-  for (const text of ['asin(0.5)', 'acos(0.25)', 'atan(1)']) {
-    const p = run(text);
-    assert.equal(p.supported, false, `${text} unsupported`);
-    assert.ok(p.notes.some((n) => /not (yet )?implemented|coming/i.test(n)),
-      `${text} says why, got ${JSON.stringify(p.notes)}`);
-    assert.equal(p.steps.length, 0, `${text} has no steps`);
-  }
+test('inverse trig is supported via reverse hairline read on D/DI to S/T/SRT', () => {
+  const asinP = run('asin(0.5)');
+  assert.equal(asinP.supported, true);
+  close(asinP.reading, 30, 'asin(0.5) reading');
+  assert.deepEqual(asinP.scales, ['D', 'S']);
+
+  const acosP = run('acos(0.5)');
+  assert.equal(acosP.supported, true);
+  close(acosP.reading, 60, 'acos(0.5) reading');
+
+  const atanP = run('atan(1)');
+  assert.equal(atanP.supported, true);
+  close(atanP.reading, 45, 'atan(1) reading');
+
+  const atan2 = run('atan(2)');
+  assert.equal(atan2.supported, true);
+  close(atan2.reading, Math.atan(2) * 180 / Math.PI, 'atan(2) via DI->T');
+  assert.deepEqual(atan2.scales, ['DI', 'T']);
+});
+
+test('ln, log10, exp, and general powers use LL and L scales accurately', () => {
+  const ln20 = run('ln(20)');
+  assert.equal(ln20.supported, true);
+  close(ln20.reading, Math.log(20), 'ln(20) via LL3->D');
+  assert.deepEqual(ln20.scales, ['LL3', 'D']);
+
+  const log20 = run('log10(20)');
+  assert.equal(log20.supported, true);
+  close(log20.reading, Math.log10(20), 'log10(20) normalised');
+
+  const exp2 = run('exp(2)');
+  assert.equal(exp2.supported, true);
+  close(exp2.reading, Math.exp(2), 'exp(2) via D->LL3');
+
+  const pow10 = run('10 ^ 0.3');
+  assert.equal(pow10.supported, true);
+  close(pow10.reading, Math.pow(10, 0.3), '10^0.3 via L->D');
+
+  const negPow = run('2 ^ -2');
+  assert.equal(negPow.supported, true);
+  close(negPow.reading, 0.25, '2^-2 via LL2/C->LL03');
+  assert.equal(negPow.readScale, 'LL03');
+
+  const pow4 = run('2 ^ 4');
+  assert.equal(pow4.supported, true);
+  close(pow4.reading, 16, '2^4 via LL2/C->LL3');
+});
+
+test('small angles use SRT and large tangents use T complement against DI', () => {
+  const sin2 = run('sin(2)');
+  assert.equal(sin2.supported, true);
+  assert.deepEqual(sin2.scales, ['SRT', 'D']);
+  assert.ok(Math.abs(sin2.reading - Math.sin(2 * Math.PI / 180)) < 1e-4, 'sin(2) via SRT');
+
+  const tan60 = run('tan(60)');
+  assert.equal(tan60.supported, true);
+  assert.deepEqual(tan60.scales, ['T', 'DI']);
+  close(tan60.reading, Math.tan(60 * Math.PI / 180), 'tan(60) via T->DI');
+});
+
+test('signs, zeros, trig poles, and nested addition are handled honestly', () => {
+  const cNeg = run('cbrt(-8)');
+  assert.equal(cNeg.supported, true);
+  close(cNeg.result, -2, 'cbrt(-8) result');
+  close(cNeg.reading, -2, 'cbrt(-8) reading');
+
+  const oddNeg = run('(-2) ^ 3');
+  assert.equal(oddNeg.supported, true);
+  close(oddNeg.result, -8, '(-2)^3 result');
+  close(oddNeg.reading, -8, '(-2)^3 reading');
+
+  const unaryNeg = run('-(2.5 * 3.7)');
+  assert.equal(unaryNeg.supported, true);
+  close(unaryNeg.result, -9.25, '-(2.5*3.7) result');
+  close(unaryNeg.reading, -9.25, '-(2.5*3.7) reading');
+
+  const cos90 = run('cos(90)');
+  assert.equal(cos90.supported, false);
+  assert.equal(run('tan(90)').supported, false);
+  assert.equal(run('0 * 5').supported, false);
+  assert.equal(run('sqrt(0)').supported, false);
+  assert.equal(run('(2 + 3) * 4').supported, false);
+
+  const invSmall = run('1 / 0.0004');
+  assert.ok(invSmall.notes.some((n) => /below one|brought up/i.test(n)), '0.0004 says below one / brought up');
 });
 
 test('sine, cosine and tangent are supported', () => {
@@ -259,10 +336,37 @@ test('plans report the active scales and the scale where the answer is read', ()
     ['sin(30)', ['S', 'D'], 'D'],
     ['tan(45)', ['T', 'D'], 'D'],
     ['log10(20)', ['D', 'L'], 'L'],
+    ['ln(20)', ['LL3', 'D'], 'D'],
+    ['exp(2)', ['D', 'LL3'], 'LL3'],
+    ['asin(0.5)', ['D', 'S'], 'S'],
+    ['sin(2)', ['SRT', 'D'], 'D'],
+    ['tan(60)', ['T', 'DI'], 'DI'],
   ];
   for (const [expr, scales, readScale] of cases) {
     const p = run(expr);
     assert.deepEqual(p.scales, scales, `${expr} scales`);
     assert.equal(p.readScale, readScale, `${expr} readScale`);
+  }
+});
+
+test('2.5 * 3.7 emits the four semantic stages and matching log lines', () => {
+  const p = run('2.5 * 3.7');
+  assert.deepEqual(p.stages.map((s) => s.kind), ['intro', 'slide-to', 'cursor-to', 'read']);
+  assert.deepEqual(p.log, [
+    'This type of operation requires the C and D scales.',
+    'Move the C scale to 3.7 on the D scale.',
+    'Move the cursor to 2.5 on the C scale.',
+    'Read the answer on the D scale.',
+  ]);
+});
+
+test('every supported operation provides semantic stages starting with intro', () => {
+  for (const expr of ['144 / 12', '7 ^ 3', 'sqrt(144)', 'sin(30)', 'cos(60)', 'tan(45)', 'ln(20)', 'exp(2)', 'asin(0.5)', '2 ^ -2']) {
+    const p = run(expr);
+    assert.equal(p.supported, true, `${expr} supported`);
+    assert.ok(Array.isArray(p.stages) && p.stages.length >= 3, `${expr} has stages`);
+    assert.equal(p.stages[0].kind, 'intro', `${expr} starts with intro stage`);
+    assert.equal(p.stages.at(-1).kind, 'read', `${expr} ends with read stage`);
+    assert.deepEqual(p.log, p.stages.map((s) => s.say), `${expr} log mirrors stage sentences`);
   }
 });

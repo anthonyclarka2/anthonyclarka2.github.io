@@ -2,19 +2,18 @@
  * Wiring: read the input, plan the calculation, render the rule, play it.
  *
  * The only module that knows about events. Everything it does is translate
- * between the DOM and the four modules below, which own all the logic:
- * parse and evaluate (parser), positions (geometry), choreography (plan),
- * and motion (tween).
+ * between the DOM and the modules below: parser, geometry, plan, tween,
+ * camera, rule669, and render.
  */
 (function () {
   'use strict';
 
   const { plan } = window.SlideRulePlan;
-  const { createTween, createTimeline } = window.SlideRuleTween;
-  const { camera, easeInOutCubic, fitBox, ruleAspect } = window.SlideRuleCamera;
+  const { createBeatTimeline } = window.SlideRuleTween;
+  const { camera, easeInOutCubic, fitBox } = window.SlideRuleCamera;
   const render = window.SlideRuleRender;
   const rule669 = window.SlideRule669;
-  const { ParseError } = window.SlideRuleParser;
+  const { CHALLENGES, evaluateChallenge } = window.SlideRuleChallenge;
 
   /* The rule as the geometry module wants it: one decade, and an axis the length
      of the graduated stock in rule units. Taking the axis from rule669 rather
@@ -29,8 +28,9 @@
 
   let parts = null;
   let miniParts = null;
+  let legendParts = null;
+  let loupeParts = null;
   let current = null;      // the plan being shown
-  let tween = null;
   let cam = null;
   let face = 'front';
   /* The face the reader picked with the Front/Back buttons, if any. Separate
@@ -40,9 +40,24 @@
   let raf = 0;
   let startedAt = 0;
   let playing = false;
-  let readSteps = [];
-  let readRow = null;
-  let timeline = null;
+  let beats = [];
+  let beatTimeline = null;
+  let currentMotionMs = 0;
+
+  let guidedMode = true;
+  let xrayMode = false;
+  let loupeMode = false;
+  let challengeMode = false;
+  let challengeIdx = 0;
+  let challengeSolved = false;
+  const solvedChallenges = new Set();
+
+  let curSlide = 0;
+  let curCursor = 0;
+  let curFocusX = 0;
+  let curFocusY = 0;
+  let curFocusOn = false;
+  let manualDrag = null;
 
   /**
    * Zoom, as the camera takes it: the camera computes `window.width =
@@ -91,8 +106,6 @@
      rather than removing the explanation with it. */
   const reduced = window.matchMedia
     && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const STEP_MS = reduced ? 0 : 1350;
-  const READ_STEP_MS = reduced ? 0 : 825;
   const PAUSE_MS = reduced ? 0 : 500;
 
   /* ------------------------------------------------------------------ chips */
@@ -105,11 +118,14 @@
     { t: 'sin(30)', v: 'sin(30)' },
     { t: 'cos(60)', v: 'cos(60)' },
     { t: 'tan(45)', v: 'tan(45)' },
+    { t: 'sin(2)', v: 'sin(2)' },
+    { t: 'tan(60)', v: 'tan(60)' },
+    { t: 'asin(0.5)', v: 'asin(0.5)' },
     { t: 'ln(20)', v: 'ln(20)' },
+    { t: 'exp(2)', v: 'exp(2)' },
     { t: '1 / 0.0004', v: '1 / 0.0004' },
     { t: '2 ^ -2', v: '2 ^ -2' },
     { t: '2 + 3', v: '2 + 3' },
-    { t: 'asin(0.5)', v: 'asin(0.5)' },
   ];
 
   for (const chip of CHIPS) {
@@ -158,13 +174,6 @@
     const factor = Math.max(1, Math.min(CLOSE_FACTOR,
       rule669.height() / Math.min(spanH, rule669.height())));
     return { focusY, factor };
-  }
-
-  /** Projected scale in use, drawn in its own row on the slide. */
-  function trigScaleFor(p) {
-    if (p.operation === 'tan') return 'T';
-    if (p.operation === 'sin' || p.operation === 'cos') return 'S';
-    return null;
   }
 
   /**
@@ -260,17 +269,39 @@
 
     parts = render.draw(svg, RULE, { face });
     miniParts = render.draw($('minimap'), RULE, { face, minimap: true });
+    if ($('rule-legends')) {
+      legendParts = render.drawLegends($('rule-legends'), RULE, { face });
+    }
+    if ($('loupe-svg')) {
+      loupeParts = render.draw($('loupe-svg'), RULE, { face, loupe: true });
+    }
 
     buildCamera('overview', RULE.axisPx / 2 + originShift);
     applyViewBox();
 
+    curSlide = 0;
+    curCursor = 0;
+    curFocusX = RULE.axisPx / 2;
+    curFocusY = rule669.height() / 2;
+    curFocusOn = false;
+
     render.move(parts, 0, 0);
     render.move(miniParts, 0, 0, viewWindow());
-    render.highlight(parts, {
+    if (loupeParts) render.move(loupeParts, 0, 0);
+
+    const hl = {
       active: needed,
-      answer: answerScale(p),
-      showSpot: false,
-    });
+      intro: [],
+      answer: null,
+      focus: { x: 0, y: 0, on: false },
+      litMarks: [],
+    };
+    render.highlight(parts, hl);
+    if (legendParts) render.highlightLegends(legendParts, hl);
+    if (loupeParts) render.highlight(loupeParts, hl);
+    render.xray(parts, { enabled: xrayMode, slideX: 0, cursorX: 0, activeScales: needed });
+    if (loupeParts) render.xray(loupeParts, { enabled: xrayMode, slideX: 0, cursorX: 0, activeScales: needed });
+    updateLiveReadout(0, 0);
 
     // Said plainly rather than turning the rule back: the reader chose a face,
     // and if the calculation needs a scale that is not printed there, the
@@ -290,13 +321,15 @@
     const missing = needed.filter((n) => !rule669.facesFor(n).includes(face));
     box.hidden = false;
     box.textContent = `${face === 'back' ? 'Back' : 'Front'} face: `
-      + `${p.label || 'this operation'} needs ${missing.join(' and ')}, `
+      + `${p.operation || 'this operation'} needs ${missing.join(' and ')}, `
       + `which this side does not carry.`;
   }
 
   function markFaceChips() {
     for (const chip of document.querySelectorAll('[data-face]')) {
-      chip.classList.toggle('on', chip.dataset.face === face);
+      const on = chip.dataset.face === face;
+      chip.classList.toggle('on', on);
+      chip.setAttribute('aria-pressed', String(on));
     }
   }
 
@@ -306,9 +339,10 @@
     markFaceChips();
     if (current) {
       drawRule(current);
-      computeReadingSteps(current);
-      if (tween) goTo(currentMs());
+      computeBeats(current);
+      if (beatTimeline) goTo(currentMs());
     }
+    syncUrl();
   }
 
   /* ------------------------------------------------------------- text panels */
@@ -326,13 +360,8 @@
     if (!err) { box.hidden = true; box.textContent = ''; return; }
     box.hidden = false;
     const idx = typeof err.index === 'number' ? err.index : -1;
-    if (idx >= 0 && idx <= expr.value.length) {
-      // A caret under the offending character, since an input cannot show one.
-      box.textContent = `${err.message}\n${expr.value.slice(0, idx)}[0m^`;
-      const parts2 = box.textContent.split('\n');
-      parts2[1] = expr.value.slice(0, idx).replace(/ /g, ' ') +
-        '[0m' + '^';
-      box.textContent = parts2.join('\n');
+    if (idx >= 0 && idx <= expr.value.length + 1) {
+      box.textContent = `${err.message}\n${expr.value}\n${' '.repeat(idx)}^`;
     } else {
       box.textContent = err.message;
     }
@@ -350,15 +379,23 @@
 
     if (p.supported) {
       label.textContent = 'Result';
-      val.textContent = fmtNum(p.result);
-      if (p.reading !== null && p.error !== null && p.error > 1e-9) {
-        tag.textContent = `rule reads ${fmtNum(p.reading)}`;
-        sub.textContent = `${p.error.toExponential(2)}% off`;
+      if (challengeMode && !challengeSolved) {
+        val.textContent = '?';
+        tag.textContent = 'solve on the rule';
+        sub.textContent = 'drag the slide and cursor, then click Check reading';
       } else {
-        tag.textContent = '';
-        sub.textContent = p.operation
-          ? `read by sliding the ${(scalesUsed(p) || []).join(' and ') || 'rule'}`
-          : '';
+        val.textContent = fmtNum(p.result);
+        if (p.reading !== null && p.error !== null && p.error > 1e-9) {
+          tag.textContent = `rule reads ${fmtNum(p.reading)}`;
+          sub.textContent = `${p.error.toExponential(2)}% off`;
+        } else {
+          tag.textContent = '';
+          const movesSlide = beats.some((b) => Math.abs(b.slide) > 0.5);
+          const scaleList = (scalesUsed(p) || []).join(' and ') || 'rule';
+          sub.textContent = p.operation
+            ? (movesSlide ? `read by sliding ${scaleList}` : `read across ${scaleList}`)
+            : '';
+        }
       }
     } else {
       label.textContent = 'Not on a slide rule';
@@ -388,13 +425,36 @@
     }
   }
 
+  function appendBadgedText(parent, text, scales, ansScale) {
+    const names = (scales || []).filter((n) => n && n.length >= 1).sort((a, b) => b.length - a.length);
+    if (!names.length) {
+      parent.textContent = text;
+      return;
+    }
+    const escaped = names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    const re = new RegExp(`\\b(${escaped.join('|')})\\b`, 'g');
+    let last = 0;
+    let m;
+    while ((m = re.exec(text)) !== null) {
+      if (m.index > last) parent.appendChild(document.createTextNode(text.slice(last, m.index)));
+      const badge = document.createElement('span');
+      badge.className = 'scale-badge' + (m[1] === ansScale ? ' is-answer' : '');
+      badge.textContent = m[1];
+      parent.appendChild(badge);
+      last = re.lastIndex;
+    }
+    if (last < text.length) parent.appendChild(document.createTextNode(text.slice(last)));
+  }
+
   function showLog(p) {
     const list = $('log');
     list.innerHTML = '';
     const entries = p.log && p.log.length ? p.log : (p.notes || []);
+    const scales = scalesUsed(p);
+    const ans = answerScale(p);
     entries.forEach((text, i) => {
       const li = document.createElement('li');
-      li.textContent = text;
+      appendBadgedText(li, text, scales, ans);
       li.dataset.index = String(i);
       list.appendChild(li);
     });
@@ -404,14 +464,17 @@
     const host = $('scrub-ticks');
     if (!host) return;
     host.innerHTML = '';
-    if (!timeline || timeline.totalSteps === 0) return;
-    for (const tick of timeline.ticks) {
+    if (!beatTimeline || beatTimeline.totalSteps === 0) return;
+    for (const tick of beatTimeline.ticks) {
       const el = document.createElement('span');
-      el.className = 'scrub-tick' + (tick.kind === 'read' ? ' is-read' : '');
+      el.className = 'scrub-tick'
+        + (!tick.minor ? ' is-major' : '')
+        + (tick.kind === 'read' || tick.kind === 'focus' ? ' is-read' : '');
       el.style.left = `${(tick.fraction * 100).toFixed(2)}%`;
       el.dataset.step = String(tick.index);
+      el.title = tick.label || '';
       el.addEventListener('click', () => {
-        if (!tween || !timeline) return;
+        if (!beatTimeline) return;
         goTo(tick.motionMs);
         $('scrub').value = String(Math.round(tick.fraction * 1000));
       });
@@ -419,63 +482,38 @@
     }
   }
 
-  function computeReadingSteps(p) {
-    if (!p || !p.supported || !tween || !parts) {
-      readSteps = [];
-      readRow = null;
-      timeline = null;
+  function computeBeats(p) {
+    if (!p || !p.supported || !parts) {
+      beats = [];
+      beatTimeline = null;
       renderScrubTicks();
       return;
     }
-    const ansName = answerScale(p);
-    const ansRow = (parts.rows || []).find((r) => r.name === ansName) || null;
-    if (!ansRow) {
-      readSteps = [];
-      readRow = null;
-      timeline = createTimeline({
-        physSteps: tween.steps.length,
-        readSteps: 0,
-        stepMs: STEP_MS,
-        readMs: READ_STEP_MS,
-        pauseMs: PAUSE_MS,
-      });
-      renderScrubTicks();
-      return;
-    }
-    const end = tween.stateAt(tween.totalMs);
-    const val = parts.geometry.read(ansRow.scale, end.cursor, end.slide);
-    readSteps = render.readingSteps(parts.geometry, ansRow, val);
-    readRow = ansRow;
-    timeline = createTimeline({
-      physSteps: tween.steps.length,
-      readSteps: readSteps.length,
-      stepMs: STEP_MS,
-      readMs: READ_STEP_MS,
+    const rawBeats = render.buildBeats(p, parts.geometry, parts.rows);
+    beats = render.filterBeats(rawBeats, { guided: guidedMode });
+    beatTimeline = createBeatTimeline(beats, {
       pauseMs: PAUSE_MS,
+      scale: reduced ? 0 : 1,
     });
     renderScrubTicks();
   }
 
   function totalDurationMs() {
-    return timeline ? timeline.motionTotalMs : 0;
+    return beatTimeline ? beatTimeline.motionTotalMs : 0;
   }
 
   function totalStepsCount() {
-    return timeline ? timeline.totalSteps : 0;
+    return beatTimeline ? beatTimeline.totalSteps : 0;
   }
 
-  function revealedCountAt(ms) {
-    return timeline ? timeline.revealedAt(ms) : 0;
-  }
-
-  function markStep(physCount, totalShown) {
+  function markStep(activeMajor, shownTick) {
     const items = Array.prototype.slice.call($('log').children);
     items.forEach((li, i) => {
-      li.classList.toggle('done', i < physCount);
-      li.classList.toggle('current', i === physCount - 1);
+      li.classList.toggle('done', activeMajor >= 0 && i < activeMajor);
+      li.classList.toggle('current', i === activeMajor);
     });
     const total = totalStepsCount();
-    const shown = totalShown === undefined ? physCount : totalShown;
+    const shown = shownTick === undefined ? 0 : shownTick;
     $('stepno').textContent = total ? `${Math.min(shown, total)}/${total}` : '—';
     const ticks = $('scrub-ticks');
     if (ticks) {
@@ -511,49 +549,156 @@
     wrap.scrollLeft = Math.max(0, Math.min(maxScroll, cursorPx - wrap.clientWidth / 2));
   }
 
-  function applyState(state, moveT, showSpot, revealedCount) {
-    render.move(parts, state.slide, state.cursor);
+  function updateLiveReadout(slideX, cursorX) {
+    const el = $('live-readout');
+    if (!el || !parts || !parts.geometry) return;
+    if (challengeMode && !challengeSolved) {
+      el.textContent = 'Challenge active — drag slide & cursor';
+      return;
+    }
+    const g = parts.geometry;
+    if (cursorX < -1 || cursorX > g.axisPx + 1) {
+      el.textContent = '';
+      return;
+    }
+    const active = scalesUsed(current || {}) || [];
+    const faceRows = (parts.rows || []).filter((r) => active.includes(r.name));
+    const list = faceRows.length ? faceRows : (parts.rows || []).filter((r) => r.name === 'C' || r.name === 'D');
+    const items = [];
+    for (const r of list.slice(0, 3)) {
+      const v = g.read(r.scale, cursorX, slideX);
+      if (Number.isFinite(v)) items.push(`${r.name} ${Number(v.toPrecision(3))}`);
+    }
+    el.textContent = items.join(' · ');
+  }
+
+  function updateLoupe(focusX, focusY, slideX, cursorX, hlOpts, marks) {
+    const lens = $('loupe-lens');
+    const loupeSvg = $('loupe-svg');
+    const stage = $('rule-stage');
+    if (!lens || !loupeSvg || !stage || !loupeParts) return;
+    if (!loupeMode) {
+      lens.hidden = true;
+      return;
+    }
+    lens.hidden = false;
+    const boxW = 140;
+    const boxH = 140;
+    const ruleH = rule669.height();
+    const vx = Math.max(parts.extent.left, Math.min(parts.extent.left + parts.extent.width - boxW, focusX - boxW / 2));
+    const vy = Math.max(0, Math.min(ruleH - boxH, focusY - boxH / 2));
+    loupeSvg.setAttribute('viewBox', `${vx.toFixed(1)} ${vy.toFixed(1)} ${boxW} ${boxH}`);
+    render.move(loupeParts, slideX, cursorX);
+    if (hlOpts) render.highlight(loupeParts, hlOpts);
+    if (marks) render.guides(loupeParts, { marks, slideX });
+    render.xray(loupeParts, {
+      enabled: xrayMode,
+      slideX,
+      cursorX,
+      activeScales: scalesUsed(current || {}),
+    });
+
+    const wrap = svg.parentElement;
+    if (!wrap || !cam) return;
+    const vw = viewWindow();
+    const relX = vw.w > 0 ? (focusX - vw.x) / vw.w : 0.5;
+    const relY = vw.h > 0 ? (focusY - vw.y) / vw.h : 0.5;
+    const pxX = relX * svg.clientWidth - wrap.scrollLeft;
+    const pxY = relY * svg.clientHeight;
+    const half = 84;
+    const clampedX = Math.max(half + 6, Math.min((wrap.clientWidth || 300) - half - 6, pxX));
+    const clampedY = Math.max(half + 6, Math.min((svg.clientHeight || 200) - half - 6, pxY));
+    lens.style.left = `${clampedX.toFixed(1)}px`;
+    lens.style.top = `${clampedY.toFixed(1)}px`;
+  }
+
+  function syncLegendsVisibility() {
+    const legSvg = $('rule-legends');
+    const wrap = svg.parentElement;
+    if (!legSvg || !parts || !cam) return;
+    const vw = viewWindow();
+    const scrolled = wrap ? wrap.scrollLeft > 6 : false;
+    const zoomed = vw.x > parts.extent.left + 4;
+    legSvg.classList.toggle('is-visible', scrolled || zoomed);
+  }
+
+  function moveDurationMs() {
+    if (!beatTimeline || !beatTimeline.beats.length) return 0;
+    let lastMove = -1;
+    for (let i = 0; i < beatTimeline.beats.length; i++) {
+      if (beatTimeline.beats[i].kind === 'move') lastMove = i;
+    }
+    if (lastMove >= 0) return beatTimeline.stepTimes[lastMove + 1];
+    return beatTimeline.motionTotalMs;
+  }
+
+  function applyBeatState(st, motionMs) {
+    curSlide = st.slide;
+    curCursor = st.cursor;
+    curFocusX = st.focusX;
+    curFocusY = st.focusY;
+    curFocusOn = !!st.focusOn;
+
+    render.move(parts, st.slide, st.cursor);
     const vp = viewportSize();
     const far = zoomFor('overview', vp);
     const frameInfo = activeFrame(current);
     const near = far * frameInfo.factor;
-    const zoom = far + (near - far) * easeInOutCubic(Math.min(moveT / 0.7, 1));
+    const ms = motionMs === undefined ? currentMotionMs : motionMs;
+    const moveMs = moveDurationMs();
+    const moveT = ms <= 0 ? 0 : (moveMs > 0 ? Math.min(ms / moveMs, 1) : 1);
+    const zoom = loupeMode
+      ? far
+      : far + (near - far) * easeInOutCubic(Math.min(moveT / 0.7, 1));
+    const targetX = st.focusOn ? st.focusX : st.cursor;
     if (cam) {
-      cam = cam.withFocus(state.cursor + originShift, { zoom, y: frameInfo.focusY });
+      cam = cam.withFocus(targetX + originShift, { zoom, y: frameInfo.focusY });
       applyViewBox();
-      scrollToFocus(state.cursor);
+      if (!loupeMode) scrollToFocus(targetX);
+      syncLegendsVisibility();
     }
-    if (miniParts) render.move(miniParts, state.slide, state.cursor, cam ? viewWindow() : null);
-    render.highlight(parts, {
+    if (miniParts) render.move(miniParts, st.slide, st.cursor, cam ? viewWindow() : null);
+
+    const hlOpts = {
       active: scalesUsed(current),
-      answer: answerScale(current),
-      showSpot: !!(showSpot || revealedCount > 0),
+      intro: st.introScales || [],
+      answer: st.answerScale || null,
+      focus: { x: st.focusX, y: st.focusY, on: !!st.focusOn },
+      litMarks: (st.marks || [])
+        .filter((m) => m.printed)
+        .map((m) => ({ row: m.rowName, x: m.x, latest: m.isLatest, final: m.isFinal })),
+    };
+    render.highlight(parts, hlOpts);
+    if (legendParts) render.highlightLegends(legendParts, hlOpts);
+    render.guides(parts, {
+      marks: st.marks || [],
+      slideX: st.slide,
     });
-    render.reading(parts, {
-      row: readRow,
-      steps: readSteps,
-      count: revealedCount || 0,
-      slideX: state.slide,
+    render.xray(parts, {
+      enabled: xrayMode,
+      slideX: st.slide,
+      cursorX: st.cursor,
+      activeScales: scalesUsed(current),
     });
+    updateLoupe(st.focusX, st.focusY, st.slide, st.cursor, hlOpts, st.marks || []);
+    updateLiveReadout(st.slide, st.cursor);
   }
 
   function frame(now) {
-    if (!playing || !tween || !timeline) return;
+    if (!playing || !beatTimeline) return;
     const wallElapsed = now - startedAt;
-    const motionMs = timeline.motionAt(wallElapsed);
-    const totalMs = timeline.motionTotalMs;
-    const state = tween.stateAt(motionMs);
-    const moveT = tween.totalMs > 0 ? Math.min(motionMs / tween.totalMs, 1) : 1;
-    const revealed = timeline.revealedAt(motionMs);
-    applyState(state, moveT, moveT >= 1, revealed);
+    const motionMs = beatTimeline.motionAt(wallElapsed);
+    currentMotionMs = motionMs;
+    const totalMs = beatTimeline.motionTotalMs;
+    const st = beatTimeline.stateAt(motionMs);
+    applyBeatState(st, motionMs);
 
-    const stepIdx = timeline.stepIndexAt(motionMs);
-    const physStep = Math.min(tween.steps.length, stepIdx);
-    markStep(physStep, stepIdx);
+    const stepIdx = beatTimeline.stepIndexAt(motionMs);
+    markStep(st.activeMajor, stepIdx);
     const overallT = totalMs > 0 ? Math.min(motionMs / totalMs, 1) : 1;
     $('scrub').value = String(Math.round(overallT * 1000));
 
-    if (wallElapsed >= timeline.totalWallMs) {
+    if (wallElapsed >= beatTimeline.totalWallMs) {
       stop();
       return;
     }
@@ -566,6 +711,15 @@
     const w = viewWindow();
     svg.setAttribute('viewBox',
       `${w.x.toFixed(1)} ${w.y.toFixed(1)} ${w.w.toFixed(1)} ${w.h.toFixed(1)}`);
+    const legSvg = $('rule-legends');
+    if (legSvg && legendParts) {
+      const hPx = svg.clientHeight || Number(svg.getAttribute('height')) || 0;
+      const wPx = hPx * (legendParts.gutterW / w.h);
+      legSvg.setAttribute('width', wPx.toFixed(1));
+      legSvg.setAttribute('height', hPx.toFixed(1));
+      legSvg.setAttribute('viewBox',
+        `${legendParts.gutterLeft} ${w.y.toFixed(1)} ${legendParts.gutterW} ${w.h.toFixed(1)}`);
+    }
   }
 
   // How far the drawing's origin sits to the left of the camera's 0.
@@ -577,44 +731,42 @@
   }
 
   function play() {
-    if (!tween || !tween.steps.length || !timeline) return;
+    if (!beatTimeline || !beatTimeline.totalSteps) return;
     stop();
     playing = true;
     $('play').textContent = 'Pause';
-    // A zero duration tween (reduced motion) still needs to settle, so jump to
+    // A zero duration timeline (reduced motion) still needs to settle, so jump to
     // the end state rather than starting a loop that ends immediately.
-    if (timeline.totalWallMs <= 0) {
-      const end = tween.stateAt(tween.totalMs);
-      applyState(end, 1, true, readSteps.length);
-      markStep(tween.steps.length, totalStepsCount());
+    if (beatTimeline.totalWallMs <= 0) {
+      currentMotionMs = beatTimeline.motionTotalMs;
+      const st = beatTimeline.stateAt(currentMotionMs);
+      applyBeatState(st, currentMotionMs);
+      markStep(st.activeMajor, totalStepsCount());
       $('scrub').value = '1000';
       stop();
       return;
     }
-    startedAt = performance.now() - timeline.wallForMotion(currentMs());
+    startedAt = performance.now() - beatTimeline.wallForMotion(currentMs());
     raf = requestAnimationFrame(frame);
   }
 
   function goTo(ms) {
-    if (!tween || !timeline) return;
+    if (!beatTimeline) return;
     stop();
-    const state = tween.stateAt(ms);
-    const moveT = tween.totalMs > 0 ? Math.min(ms / tween.totalMs, 1) : 1;
-    const revealed = timeline.revealedAt(ms);
-    applyState(state, moveT, ms >= tween.totalMs && tween.totalMs > 0, revealed);
-
-    const stepIdx = timeline.stepIndexAt(ms);
-    const physStep = Math.min(tween.steps.length, stepIdx);
-    markStep(physStep, stepIdx);
+    currentMotionMs = Math.max(0, Math.min(ms, beatTimeline.motionTotalMs));
+    const st = beatTimeline.stateAt(currentMotionMs);
+    applyBeatState(st, currentMotionMs);
+    const stepIdx = beatTimeline.stepIndexAt(currentMotionMs);
+    markStep(st.activeMajor, stepIdx);
   }
 
   function stepBy(n) {
-    if (!tween || !tween.steps.length || !timeline) return;
-    const totalMs = timeline.motionTotalMs;
+    if (!beatTimeline || !beatTimeline.totalSteps) return;
+    const totalMs = beatTimeline.motionTotalMs;
     const ms = currentMs();
-    const cur = timeline.stepIndexAt(ms);
-    const next = Math.max(0, Math.min(timeline.totalSteps, cur + n));
-    const targetMs = timeline.stepTimes[next];
+    const cur = beatTimeline.stepIndexAt(ms);
+    const next = Math.max(0, Math.min(beatTimeline.totalSteps, cur + n));
+    const targetMs = beatTimeline.stepTimes[next];
     goTo(targetMs);
     $('scrub').value = String(totalMs > 0 ? Math.round((targetMs / totalMs) * 1000) : 1000);
   }
@@ -640,43 +792,285 @@
     }
 
     current = p;
-    showError(null);
-    showPlan(p);
-    showLog(p);
+    showError(p.error || null);
     drawRule(p);
 
-    if (p.supported && p.steps.length) {
-      tween = createTween({ steps: p.steps, duration: STEP_MS });
-      computeReadingSteps(p);
+    if (p.supported && p.stages && p.stages.length) {
+      computeBeats(p);
+      currentMotionMs = 0;
       render.move(parts, 0, 0);
-      render.reading(parts, { row: readRow, steps: readSteps, count: 0, slideX: 0 });
-      markStep(0, 0);
+      render.guides(parts, { marks: [], slideX: 0 });
+      markStep(-1, 0);
       $('scrub').value = '0';
-      if (reduced) {
-        const end = tween.stateAt(tween.totalMs);
-        applyState(end, 1, true, readSteps.length);
-        markStep(tween.steps.length, totalStepsCount());
+      if (reduced && beatTimeline) {
+        currentMotionMs = beatTimeline.motionTotalMs;
+        const st = beatTimeline.stateAt(currentMotionMs);
+        applyBeatState(st, currentMotionMs);
+        markStep(st.activeMajor, totalStepsCount());
         $('scrub').value = '1000';
       }
     } else {
-      tween = null;
-      readSteps = [];
-      readRow = null;
-      timeline = null;
+      beats = [];
+      beatTimeline = null;
+      currentMotionMs = 0;
       renderScrubTicks();
-      render.reading(parts, { row: null, steps: [], count: 0 });
-      markStep(0, 0);
+      render.guides(parts, { marks: [], slideX: 0 });
+      markStep(-1, 0);
+      $('scrub').value = '0';
     }
+    showPlan(p);
+    showLog(p);
+    syncUrl();
+  }
+
+  function syncUrl() {
+    if (!window.history || !window.history.replaceState) return;
+    const url = new URL(window.location.href);
+    url.searchParams.set('expr', expr.value);
+    if (faceChoice) url.searchParams.set('face', faceChoice);
+    else url.searchParams.delete('face');
+    if (!guidedMode) url.searchParams.set('guided', '0');
+    else url.searchParams.delete('guided');
+    if (xrayMode) url.searchParams.set('xray', '1');
+    else url.searchParams.delete('xray');
+    if (loupeMode) url.searchParams.set('loupe', '1');
+    else url.searchParams.delete('loupe');
+    window.history.replaceState(null, '', url.toString());
+  }
+
+  function setChipToggle(id, active) {
+    const btn = $(id);
+    if (!btn) return;
+    btn.classList.toggle('on', active);
+    btn.setAttribute('aria-pressed', String(active));
+  }
+
+  function setChallengeFeedback(text, status) {
+    const fb = $('challenge-feedback');
+    if (!fb) return;
+    fb.textContent = text || '';
+    fb.className = 'challenge-feedback' + (status ? ` is-${status}` : '');
+  }
+
+  function loadChallenge(idx) {
+    if (!CHALLENGES.length) return;
+    challengeIdx = ((idx % CHALLENGES.length) + CHALLENGES.length) % CHALLENGES.length;
+    const ch = CHALLENGES[challengeIdx];
+    challengeSolved = solvedChallenges.has(ch.id);
+    $('challenge-title').textContent = ch.title;
+    $('challenge-badge').textContent = `${challengeIdx + 1} / ${CHALLENGES.length}${challengeSolved ? ' ✓' : ''}`;
+    $('challenge-prompt').textContent = ch.prompt;
+    setChallengeFeedback('', '');
+    expr.value = ch.expr;
+    update();
+    if (ch.face === 'back' && face !== 'back') setFace('front');
+    updateLiveReadout(curSlide, curCursor);
+  }
+
+  function clientToRule(e) {
+    const rect = svg.getBoundingClientRect();
+    const vw = viewWindow();
+    if (!(rect.width > 0 && rect.height > 0)) return { x: 0, y: 0 };
+    return {
+      x: vw.x + ((e.clientX - rect.left) / rect.width) * vw.w,
+      y: vw.y + ((e.clientY - rect.top) / rect.height) * vw.h,
+    };
+  }
+
+  function applyManualState(nextSlide, nextCursor) {
+    curSlide = Math.max(-RULE.axisPx, Math.min(RULE.axisPx, nextSlide));
+    curCursor = Math.max(0, Math.min(RULE.axisPx, nextCursor));
+    curFocusX = curCursor;
+    curFocusOn = false;
+    render.move(parts, curSlide, curCursor);
+    if (miniParts) render.move(miniParts, curSlide, curCursor, cam ? viewWindow() : null);
+    render.guides(parts, { marks: [], slideX: curSlide });
+    render.xray(parts, {
+      enabled: xrayMode,
+      slideX: curSlide,
+      cursorX: curCursor,
+      activeScales: scalesUsed(current),
+    });
+    updateLoupe(curCursor, curFocusY || rule669.height() / 2, curSlide, curCursor, null, []);
+    updateLiveReadout(curSlide, curCursor);
   }
 
   /* ------------------------------------------------------------------ events */
+
+  if ($('copy-link')) {
+    $('copy-link').addEventListener('click', () => {
+      syncUrl();
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(window.location.href).then(() => {
+          $('copy-link').textContent = 'Copied!';
+          setTimeout(() => { $('copy-link').textContent = 'Copy link'; }, 1400);
+        }).catch(() => {});
+      }
+    });
+  }
+
+  if ($('toggle-guided')) {
+    $('toggle-guided').addEventListener('click', () => {
+      guidedMode = !guidedMode;
+      setChipToggle('toggle-guided', guidedMode);
+      if (current) {
+        stop();
+        computeBeats(current);
+        goTo(0);
+        $('scrub').value = '0';
+      }
+      syncUrl();
+    });
+  }
+
+  if ($('toggle-xray')) {
+    $('toggle-xray').addEventListener('click', () => {
+      xrayMode = !xrayMode;
+      setChipToggle('toggle-xray', xrayMode);
+      if (parts) {
+        render.xray(parts, {
+          enabled: xrayMode,
+          slideX: curSlide,
+          cursorX: curCursor,
+          activeScales: scalesUsed(current),
+        });
+      }
+      if (loupeParts) {
+        render.xray(loupeParts, {
+          enabled: xrayMode,
+          slideX: curSlide,
+          cursorX: curCursor,
+          activeScales: scalesUsed(current),
+        });
+      }
+      syncUrl();
+    });
+  }
+
+  if ($('toggle-loupe')) {
+    $('toggle-loupe').addEventListener('click', () => {
+      loupeMode = !loupeMode;
+      setChipToggle('toggle-loupe', loupeMode);
+      if (beatTimeline && currentMs() > 0) {
+        applyBeatState(beatTimeline.stateAt(currentMs()), currentMs());
+      } else {
+        updateLoupe(curFocusX, curFocusY, curSlide, curCursor, null, []);
+      }
+      syncUrl();
+    });
+  }
+
+  if ($('toggle-challenge')) {
+    $('toggle-challenge').addEventListener('click', () => {
+      challengeMode = !challengeMode;
+      setChipToggle('toggle-challenge', challengeMode);
+      $('challenge-panel').hidden = !challengeMode;
+      if (challengeMode) {
+        loadChallenge(challengeIdx);
+      } else if (current) {
+        challengeSolved = false;
+        showPlan(current);
+        updateLiveReadout(curSlide, curCursor);
+      }
+    });
+  }
+
+  if ($('challenge-check')) {
+    $('challenge-check').addEventListener('click', () => {
+      const ch = CHALLENGES[challengeIdx];
+      const res = evaluateChallenge(ch, parts.geometry, {
+        face,
+        slide: curSlide,
+        cursor: curCursor,
+      });
+      setChallengeFeedback(res.message, res.status === 'pass' ? 'pass' : (res.status === 'close' ? 'close' : 'miss'));
+      if (res.passed) {
+        challengeSolved = true;
+        solvedChallenges.add(ch.id);
+        $('challenge-badge').textContent = `${challengeIdx + 1} / ${CHALLENGES.length} ✓`;
+        showPlan(current);
+        updateLiveReadout(curSlide, curCursor);
+      }
+    });
+  }
+
+  if ($('challenge-hint')) {
+    $('challenge-hint').addEventListener('click', () => {
+      setChallengeFeedback(CHALLENGES[challengeIdx].hint, 'close');
+    });
+  }
+
+  if ($('challenge-solve')) {
+    $('challenge-solve').addEventListener('click', () => {
+      challengeSolved = true;
+      showPlan(current);
+      $('scrub').value = '0';
+      goTo(0);
+      play();
+    });
+  }
+
+  if ($('challenge-prev')) {
+    $('challenge-prev').addEventListener('click', () => loadChallenge(challengeIdx - 1));
+  }
+  if ($('challenge-next')) {
+    $('challenge-next').addEventListener('click', () => loadChallenge(challengeIdx + 1));
+  }
+
+  svg.addEventListener('pointerdown', (e) => {
+    if (!parts) return;
+    const pt = clientToRule(e);
+    const hitCursor = (e.target && e.target.closest && e.target.closest('#cursor'))
+      || Math.abs(pt.x - curCursor) <= 22;
+    const hitSlide = (e.target && e.target.closest && e.target.closest('#slide'))
+      || (pt.y >= parts.band.top && pt.y <= parts.band.bottom);
+    if (!hitCursor && !hitSlide) return;
+
+    stop();
+    manualDrag = {
+      kind: hitCursor ? 'cursor' : 'slide',
+      startX: pt.x,
+      origSlide: curSlide,
+      origCursor: curCursor,
+      pointerId: e.pointerId,
+    };
+    svg.classList.add('is-dragging');
+    if (svg.setPointerCapture) svg.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+
+  svg.addEventListener('pointermove', (e) => {
+    if (!manualDrag) return;
+    const pt = clientToRule(e);
+    const dx = pt.x - manualDrag.startX;
+    if (manualDrag.kind === 'cursor') {
+      applyManualState(curSlide, manualDrag.origCursor + dx);
+    } else {
+      applyManualState(manualDrag.origSlide + dx, curCursor);
+    }
+  });
+
+  const endManualDrag = (e) => {
+    if (!manualDrag) return;
+    if (svg.releasePointerCapture) {
+      try { svg.releasePointerCapture(manualDrag.pointerId); } catch {}
+    }
+    svg.classList.remove('is-dragging');
+    manualDrag = null;
+  };
+  svg.addEventListener('pointerup', endManualDrag);
+  svg.addEventListener('pointercancel', endManualDrag);
+
+  if (svg.parentElement) {
+    svg.parentElement.addEventListener('scroll', syncLegendsVisibility);
+  }
 
   expr.addEventListener('input', update);
   $('play').addEventListener('click', () => {
     if (playing) stop();
     else {
       // Restarting from the end should replay rather than sit still.
-      if (tween && Number($('scrub').value) >= 1000) {
+      if (beatTimeline && Number($('scrub').value) >= 1000) {
         $('scrub').value = '0';
         goTo(0);
       }
@@ -691,12 +1085,23 @@
   $('step-fwd').addEventListener('click', () => stepBy(1));
   $('step-back').addEventListener('click', () => stepBy(-1));
   $('scrub').addEventListener('input', () => {
-    if (!tween) return;
-    goTo(currentMs());
+    if (!beatTimeline) return;
+    goTo((Number($('scrub').value) / 1000) * totalDurationMs());
   });
 
   document.addEventListener('keydown', (e) => {
-    if (e.target === expr) return;
+    const t = e.target;
+    if (e.key === 'Escape' && document.body.classList.contains('drawer-open')) {
+      setDrawer(false);
+      handle.focus();
+      e.preventDefault();
+      return;
+    }
+    if (t && (t === expr || t.tagName === 'INPUT' || t.tagName === 'BUTTON'
+      || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA'
+      || t.getAttribute('role') === 'button')) {
+      return;
+    }
     if (e.key === 'ArrowRight') { stepBy(1); e.preventDefault(); }
     else if (e.key === 'ArrowLeft') { stepBy(-1); e.preventDefault(); }
     else if (e.key === ' ') { $('play').click(); e.preventDefault(); }
@@ -714,17 +1119,24 @@
     document.body.classList.toggle('drawer-open', open);
     handle.setAttribute('aria-expanded', String(open));
   }
-  handle.addEventListener('click', () => setDrawer(!document.body.classList.contains('drawer-open')));
+  let dragY = null;
+  let dragMoved = false;
+  handle.addEventListener('click', () => {
+    if (dragMoved) { dragMoved = false; return; }
+    setDrawer(!document.body.classList.contains('drawer-open'));
+  });
   handle.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' || e.key === ' ') { setDrawer(true); e.preventDefault(); }
+    if (e.key === 'Enter' || e.key === ' ') {
+      setDrawer(!document.body.classList.contains('drawer-open'));
+      e.preventDefault();
+    }
   });
 
-  let dragY = null;
-  handle.addEventListener('pointerdown', (e) => { dragY = e.clientY; });
+  handle.addEventListener('pointerdown', (e) => { dragY = e.clientY; dragMoved = false; });
   handle.addEventListener('pointerup', (e) => {
     if (dragY === null) return;
-    if (e.clientY - dragY > 18) setDrawer(true);
-    else if (e.clientY - dragY < -18) setDrawer(false);
+    if (e.clientY - dragY > 18) { setDrawer(true); dragMoved = true; }
+    else if (e.clientY - dragY < -18) { setDrawer(false); dragMoved = true; }
     dragY = null;
   });
 
@@ -735,21 +1147,42 @@
   window.addEventListener('resize', () => {
     if (!cam) return;
     const ms = currentMs();
-    const state = tween ? tween.stateAt(ms) : { slide: 0, cursor: RULE.axisPx / 2 };
-    const moveT = tween && tween.totalMs > 0 ? Math.min(ms / tween.totalMs, 1) : 0;
-    const revealed = revealedCountAt(ms);
-    buildCamera('overview', state.cursor + originShift);
-    if (moveT > 0) {
-      applyState(state, moveT, moveT >= 1, revealed);
+    const st = beatTimeline ? beatTimeline.stateAt(ms) : null;
+    const targetX = st ? (st.focusOn ? st.focusX : st.cursor) : RULE.axisPx / 2;
+    buildCamera('overview', targetX + originShift);
+    if (st && ms > 0) {
+      applyBeatState(st, ms);
     } else {
       applyViewBox();
-      if (miniParts) render.move(miniParts, state.slide, state.cursor, viewWindow());
+      if (miniParts) render.move(miniParts, 0, 0, viewWindow());
     }
   });
 
   function currentMs() {
-    return (Number($('scrub').value) / 1000) * totalDurationMs();
+    return currentMotionMs;
   }
 
-  update();
+  (function initFromUrl() {
+    if (typeof window === 'undefined' || !window.location.search) return;
+    const params = new URLSearchParams(window.location.search);
+    const qExpr = params.get('expr');
+    const qFace = params.get('face');
+    if (qExpr) expr.value = qExpr;
+    if (params.get('guided') === '0') {
+      guidedMode = false;
+      setChipToggle('toggle-guided', false);
+    }
+    if (params.get('xray') === '1') {
+      xrayMode = true;
+      setChipToggle('toggle-xray', true);
+    }
+    if (params.get('loupe') === '1') {
+      loupeMode = true;
+      setChipToggle('toggle-loupe', true);
+    }
+    update();
+    if (qFace === 'front' || qFace === 'back') setFace(qFace);
+  })();
+
+  if (!current) update();
 })();

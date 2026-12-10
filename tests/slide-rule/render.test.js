@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
 const render = require('../../docs/slide-rule/render.js');
 const rule669 = require('../../docs/slide-rule/rule669.js');
 const { geometry } = require('../../docs/slide-rule/geometry.js');
+const { plan } = require('../../docs/slide-rule/plan.js');
 
 const RULE = { axisPx: rule669.AXIS_W, decades: 1 };
 const g = geometry(RULE);
@@ -1413,12 +1414,12 @@ test('cursor elements use reduced opacity so underlying numbers stay legible', (
     for (const s of screws) {
       assert.ok(Number(s.getAttribute('opacity')) <= 0.5, 'cursor screws are translucent');
     }
-    const spot = byId(svg, 'reading-spot')[0];
-    assert.ok(spot, 'reading spot indicator is drawn inside cursor');
+    const focus = byId(svg, 'focus-circle')[0];
+    assert.ok(focus, 'focus circle indicator is drawn on svg');
   });
 });
 
-test('highlight marks active rows, answer row, and reading spot position', () => {
+test('highlight marks active rows, intro rows, answer row, focus circle, and lit scale numbers', () => {
   const withClasses = (node) => {
     const set = new Set();
     node.classList = {
@@ -1437,15 +1438,31 @@ test('highlight marks active rows, answer row, and reading spot position', () =>
     const parts = render.draw(svg, RULE, { face: 'front' });
     withClasses(svg);
 
-    render.highlight(parts, { active: ['C', 'D'], answer: 'D', showSpot: true });
+    const dRow = parts.rows.find((r) => r.name === 'D');
+    const x9 = g.posOf('D', 9);
+    const cy = dRow.y - dRow.height / 2;
+
+    render.highlight(parts, {
+      active: ['C', 'D'],
+      intro: ['C', 'D'],
+      answer: 'D',
+      focus: { x: x9, y: cy, on: true },
+      litMarks: [{ row: 'D', x: x9, latest: true, final: false }],
+    });
     assert.equal(svg.classList.contains('has-active'), true);
     assert.equal(parts.rowGroups.get('C').classList.contains('is-active'), true);
+    assert.equal(parts.rowGroups.get('C').classList.contains('is-intro'), true);
     assert.equal(parts.rowGroups.get('D').classList.contains('is-answer'), true);
     assert.equal(parts.rowGroups.get('LL02').classList.contains('is-active'), false);
-    assert.equal(parts.spot.classList.contains('on'), true);
+    assert.equal(parts.focusCircle.classList.contains('on'), true);
+    assert.equal(parts.focusCircle.getAttribute('cx'), x9.toFixed(1));
+    assert.equal(parts.focusCircle.getAttribute('cy'), cy.toFixed(1));
 
-    const dRow = parts.rows.find((r) => r.name === 'D');
-    assert.equal(parts.spot.getAttribute('cy'), (dRow.y - dRow.height / 2).toFixed(1));
+    const lit9 = parts.rowLabels.get('D').find((item) => Math.abs(item.x - x9) < 1.2);
+    assert.ok(lit9, 'found printed label 9 on D');
+    assert.equal(lit9.node.classList.contains('is-lit'), true);
+    assert.equal(lit9.node.classList.contains('is-latest'), true);
+    assert.equal(lit9.node.classList.contains('is-final'), false);
   });
 });
 
@@ -1539,4 +1556,192 @@ test('reading() progressively renders ticks and labels inside #reading-guides', 
       }
     }
   });
+});
+
+test('readingSteps with includeAnchor prepends the printed landmark', () => {
+  const dRow = rule669.layout('front').find((r) => r.name === 'D');
+  const steps = render.readingSteps(g, dRow, 9.25, { includeAnchor: true });
+  assert.deepEqual(steps.map((s) => s.label), ['9', '.1', '.2', '.25']);
+  assert.deepEqual(steps.map((s) => s.printed), [true, false, false, false]);
+  assert.deepEqual(steps.map((s) => s.isFinal), [false, false, false, true]);
+});
+
+test('countSteps walks landmarks and subdivisions on C, D, K, and wrapped D', () => {
+  const dRow = rule669.layout('front').find((r) => r.name === 'D');
+  const cRow = rule669.layout('front').find((r) => r.name === 'C');
+  const kRow = rule669.layout('back').find((r) => r.name === 'K');
+
+  const d37 = render.countSteps(g, dRow, 3.7);
+  assert.deepEqual(d37.map((s) => s.label), ['1', '2', '3', '3.5', '3.6', '3.7']);
+  assert.deepEqual(d37.map((s) => s.printed), [true, true, true, false, false, false]);
+  assert.equal(d37.at(-1).isFinal, true);
+
+  const c25 = render.countSteps(g, cRow, 2.5);
+  assert.deepEqual(c25.map((s) => s.label), ['1', '2', '2.5']);
+  assert.deepEqual(c25.map((s) => s.printed), [true, true, false]);
+
+  const dWrapped = render.countSteps(g, dRow, 9, { fromRight: true });
+  assert.deepEqual(dWrapped.map((s) => s.label), ['1', '9']);
+  assert.equal(dWrapped.at(-1).isFinal, true);
+
+  const k343 = render.countSteps(g, kRow, 7);
+  assert.equal(k343[0].label, '1');
+  assert.equal(k343.at(-1).label, '7');
+});
+
+test('guides() draws ticks for all marks and labels only for unprinted marks', () => {
+  withStubDom(() => {
+    const svg = stubNode('svg');
+    const parts = render.draw(svg, RULE, { face: 'front' });
+    const dRow = parts.rows.find((r) => r.name === 'D');
+    const cRow = parts.rows.find((r) => r.name === 'C');
+
+    render.guides(parts, {
+      slideX: 50,
+      marks: [
+        { rowName: 'C', x: 0, label: '1', grade: 0, printed: true, isFinal: false, isLatest: false, onTick: true },
+        { rowName: 'D', x: g.posOf('D', 9), label: '9', grade: 0, printed: true, isFinal: false, isLatest: false, onTick: true },
+        { rowName: 'D', x: g.posOf('D', 9.25), label: '.25', grade: 2, printed: false, isFinal: true, isLatest: true, onTick: true },
+      ],
+    });
+    const ticks = parts.guides.children.filter((c) => c.name === 'line');
+    const labels = parts.guides.children.filter((c) => c.name === 'text');
+    assert.equal(ticks.length, 3, 'all 3 marks draw a tick');
+    assert.equal(ticks[0].getAttribute('x1'), '50.0', 'sliding C tick shifts by slideX');
+    assert.equal(labels.length, 1, 'only unprinted mark draws a callout text');
+    assert.equal(labels[0].textContent, '.25');
+    assert.ok(dRow && cRow);
+  });
+});
+
+test('buildBeats for 2.5 * 3.7 produces 4 stages with 5 minor beats in read stage', () => {
+  const p = plan('2.5 * 3.7', RULE);
+  const frontRows = rule669.layout('front');
+  const beats = render.buildBeats(p, g, frontRows);
+
+  const stage0 = beats.filter((b) => b.major === 0);
+  const stage1 = beats.filter((b) => b.major === 1);
+  const stage2 = beats.filter((b) => b.major === 2);
+  const stage3 = beats.filter((b) => b.major === 3);
+
+  assert.equal(stage0.length, 1, 'Stage 0: 1 intro beat');
+  assert.equal(stage0[0].zoomMode, 'overview');
+  assert.deepEqual(stage0[0].introScales, ['C', 'D']);
+  assert.equal(stage0[0].focusOn, false);
+
+  assert.equal(stage1[0].label, 'Highlight C index (1)');
+  assert.equal(stage1.length, 7, 'Stage 1: C index + 1, 2, 3, 3.5, 3.6, 3.7');
+  assert.ok(stage1.at(-1).marks.some((m) => m.rowName === 'C' && m.label === '1'),
+    'C index remains highlighted during Stage 1');
+
+  assert.equal(stage2.length, 3, 'Stage 2: 1, 2, 2.5 on C');
+
+  assert.equal(stage3.length, 5, 'Stage 3: move focus circle + 9, .1, .2, .25');
+  assert.equal(stage3[0].kind, 'focus');
+  assert.deepEqual(stage3.slice(1).map((b) => b.marks.at(-1).label), ['9', '.1', '.2', '.25']);
+  assert.equal(stage3.at(-1).answerScale, 'D');
+});
+
+test('buildBeats succeeds for all supported operations on their resolved face', () => {
+  const exprs = [
+    '2.5 * 3.7', '144 / 12', '7 ^ 3', 'sqrt(144)', 'cbrt(250)',
+    'sin(30)', 'cos(60)', 'tan(45)', 'sin(2)', 'tan(60)', 'asin(0.5)',
+    'ln(20)', 'exp(2)', '1 / 0.0004', '2 ^ -2',
+  ];
+  for (const expr of exprs) {
+    const p = plan(expr, RULE);
+    assert.equal(p.supported, true, `${expr} supported`);
+    const face = rule669.resolveFace(p.scales, { chosen: null, current: 'front' });
+    const rows = rule669.layout(face);
+    const beats = render.buildBeats(p, g, rows);
+    assert.ok(beats.length >= 3, `${expr} produces beats (${beats.length})`);
+    for (const b of beats) {
+      assert.ok(Number.isFinite(b.slide) && Number.isFinite(b.cursor), `${expr} finite pos`);
+      assert.ok(Number.isFinite(b.focusX) && Number.isFinite(b.focusY), `${expr} finite focus`);
+    }
+  }
+});
+
+test('cursor covers LL01 on back face, draw preserves title/desc, and minimap avoids duplicate IDs', () => {
+  withStubDom(() => {
+    const svg = stubNode('svg');
+    const title = stubNode('title');
+    title.setAttribute('id', 'rule-title');
+    const desc = stubNode('desc');
+    desc.setAttribute('id', 'rule-desc');
+    svg.appendChild(title);
+    svg.appendChild(desc);
+
+    render.draw(svg, RULE, { face: 'back' });
+    assert.equal(byId(svg, 'rule-title').length, 1, 'title preserved across redraw');
+    assert.equal(byId(svg, 'rule-desc').length, 1, 'desc preserved across redraw');
+
+    const glass = byId(svg, 'cursor-glass')[0];
+    const hairline = byId(svg, 'cursor-centre')[0];
+    assert.ok(Number(glass.getAttribute('y')) <= 4, 'cursor glass reaches top LL01 row');
+    assert.equal(Number(hairline.getAttribute('y1')), 0, 'hairline starts at top of rule');
+
+    const mini = stubNode('svg');
+    render.draw(mini, RULE, { face: 'front', minimap: true });
+    assert.equal(byId(mini, 'stock').length, 0, 'minimap omits duplicate stock id');
+    assert.equal(byId(mini, 'slide').length, 0, 'minimap omits duplicate slide id');
+    assert.equal(byId(mini, 'cursor').length, 0, 'minimap omits duplicate cursor id');
+    assert.equal(byId(mini, 'minimap-viewport').length, 1, 'minimap keeps minimap-viewport');
+
+    const loupe = stubNode('svg');
+    render.draw(loupe, RULE, { face: 'front', loupe: true });
+    assert.equal(byId(loupe, 'stock').length, 0, 'loupe omits duplicate stock id');
+    assert.equal(byId(loupe, 'cursor').length, 0, 'loupe omits duplicate cursor id');
+  });
+});
+
+test('drawLegends, highlightLegends, xray, and filterBeats work across modes', () => {
+  const withClasses = (node) => {
+    const set = new Set();
+    node.classList = {
+      toggle(cls, force) {
+        if (force === undefined) {
+          if (set.has(cls)) set.delete(cls); else set.add(cls);
+        } else if (force) set.add(cls);
+        else set.delete(cls);
+      },
+      contains(cls) { return set.has(cls); },
+    };
+    for (const c of node.children || []) withClasses(c);
+  };
+  withStubDom(() => {
+    const legSvg = stubNode('svg');
+    const lp = render.drawLegends(legSvg, RULE, { face: 'front' });
+    withClasses(legSvg);
+    assert.equal(lp.rows.length, 10);
+    assert.ok(lp.gutterW <= 44, 'sticky legend gutter stays compact without end cap');
+    assert.equal(lp.gutterLeft, -lp.gutterW);
+    render.highlightLegends(lp, { active: ['C', 'D'], intro: ['C', 'D'], answer: 'D' });
+    assert.equal(legSvg.classList.contains('has-active'), true);
+    assert.equal(lp.rowGroups.get('C').classList.contains('is-intro'), true);
+    assert.equal(lp.rowGroups.get('D').classList.contains('is-answer'), true);
+
+    const svg = stubNode('svg');
+    const parts = render.draw(svg, RULE, { face: 'front' });
+    render.xray(parts, {
+      enabled: true,
+      slideX: g.posOf('D', 3.7),
+      cursorX: g.posOf('D', 9.25),
+      activeScales: ['C', 'D'],
+    });
+    assert.ok(parts.xrayLayer.children.length >= 3, 'xray draws stock, slide, and total bars');
+
+    render.xray(parts, { enabled: true, slideX: 0, cursorX: g.posOf('D', 5), activeScales: ['D'] });
+    assert.ok(parts.xrayLayer.children.length >= 1, 'xray draws direct distance bar');
+
+    render.xray(parts, { enabled: false, slideX: 100, cursorX: 200, activeScales: ['C', 'D'] });
+    assert.equal(parts.xrayLayer.children.length, 0, 'xray clears when disabled');
+  });
+
+  const p = plan('2.5 * 3.7', RULE);
+  const allBeats = render.buildBeats(p, g, rule669.layout('front'));
+  const directBeats = render.filterBeats(allBeats, { guided: false });
+  assert.equal(allBeats.length, 16);
+  assert.equal(directBeats.length, 4);
+  assert.deepEqual(directBeats.map((b) => b.major), [0, 1, 2, 3]);
 });

@@ -173,12 +173,6 @@
     return s.charAt(0) === '0' ? s.slice(1) : s;
   }
 
-  /* The mantissa of a value: the figure a cyclic scale prints. */
-  function mantissaText(v) {
-    const decade = Math.pow(10, Math.floor(Math.log10(v) + 1e-9));
-    return String(Math.round(v / decade));
-  }
-
   /**
    * What a cyclic scale prints at a value, and how long its tick is.
    *
@@ -663,13 +657,15 @@
      how far a row's printing reaches above its baseline. */
   const GRADES = rule669.GRADES;
 
-  function drawRow(parent, row, ticks, g) {
+  function drawRow(parent, row, ticks, g, rowLabels) {
     const group = el('g', { id: `row-${row.name}`, class: `row${row.slide ? ' on-slide' : ''}` });
+    const labels = [];
+    if (rowLabels) rowLabels.set(row.name, labels);
     group.appendChild(el('rect', {
       class: 'answer-band',
-      x: 0,
+      x: (-rule669.LEGEND_COL).toFixed(1),
       y: (row.y - row.height).toFixed(1),
-      width: g.axisPx.toFixed(1),
+      width: (rule669.LEGEND_COL + g.axisPx).toFixed(1),
       height: row.height.toFixed(1),
       fill: 'rgba(242,166,90,.22)',
       opacity: 0,
@@ -732,16 +728,19 @@
           group.appendChild(comp);
 
           const prim = el('text', {
+            class: 'scale-num',
             x: (tick.x + 1.5).toFixed(1),
             y: pairY,
             'text-anchor': 'start',
             fill: ink,
             'font-size': pairFont.toFixed(1),
             'data-role': 'primary',
+            'data-mark-x': tick.x.toFixed(1),
             opacity: 0.95,
           });
           prim.textContent = tick.label;
           group.appendChild(prim);
+          labels.push({ x: tick.x, node: prim });
         } else {
           // Two placements, both read off the instrument. C, D and the log-log
           // rows anchor a number by its END, so the tick runs between its last two
@@ -751,16 +750,19 @@
           const centred = row.numbers === 'centred';
           const fontSize = grade.font * (tick.small ? 0.75 : 1);
           const text = el('text', {
+            class: 'scale-num',
             x: (centred ? tick.x : tick.x + fontSize * 0.62).toFixed(1),
             y: labelY(fontSize).toFixed(1),
             'text-anchor': centred ? 'middle' : 'end',
             fill: numberInk,
             'font-size': fontSize.toFixed(1),
             'data-small': tick.small ? '1' : '0',
+            'data-mark-x': tick.x.toFixed(1),
             opacity: tick.grade === 0 ? 0.95 : 0.7,
           });
           text.textContent = tick.label;
           group.appendChild(text);
+          labels.push({ x: tick.x, node: text });
         }
       }
     }
@@ -772,6 +774,7 @@
     // every row, including the red ones, which the photographs are clear about.
     const name = el('text', {
       id: 'legend',
+      class: 'scale-legend',
       x: -LEGEND_GAP,
       y: (row.y - row.height * 0.5 + 4).toFixed(1),
       'text-anchor': 'end',
@@ -852,25 +855,22 @@
   }
 
   /** The glass cursor: body, metal surround, four screws, centre hairline. */
-  function drawCursor(parent, band, ruleHeight) {
+  function drawCursor(parent, band, ruleHeight, isMinimap) {
     /* The glass, measured off the photographs: the cursor's window is 365px wide
        against a 6034px decade, which is 6% of the graduated length -- 94 rule
        units. Sized wider than that it stops reading as the instrument's cursor
        and starts reading as a panel laid over the rule. */
     const glassW = 94;
-    // The glass covers most of the body's height, standing proud of the sliding
-    // bar above and below. On the instrument it is a sheet of glass held in a
-    // metal frame that spans the whole rule, and a cursor confined to the bar
-    // alone reads as part of the slide rather than as the reader's marker.
-    const margin = (band.bottom - band.top) * 0.75;
-    const top = Math.max(4, band.top - margin);
-    const height = Math.min(ruleHeight - top, band.height + margin * 2);
+    // Span the full rule height so the hairline and glass cover top stock rows
+    // such as LL01 on the 11-row back face as well as every front-face row.
+    const top = 2;
+    const height = Math.max(20, ruleHeight - 4);
 
-    const group = el('g', { id: 'cursor' });
+    const group = el('g', isMinimap ? {} : { id: 'cursor' });
 
     // The glass body, set behind the graduations so the scales read through it.
     const glass = el('rect', {
-      id: 'cursor-glass',
+      id: isMinimap ? undefined : 'cursor-glass',
       x: -glassW / 2, y: top, width: glassW, height,
       rx: 7,
       fill: 'var(--glass)',
@@ -890,7 +890,7 @@
     // Four corner screws, as on the instrument.
     for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
       group.appendChild(el('circle', {
-        id: 'cursor-screw',
+        id: isMinimap ? undefined : 'cursor-screw',
         cx: (dx * (glassW / 2 - 9)).toFixed(1),
         cy: (top + height / 2 + dy * (height / 2 - 9)).toFixed(1),
         r: 3.6,
@@ -903,15 +903,9 @@
 
     // The hairline, which is the cursor's actual reading edge.
     group.appendChild(el('line', {
-      id: 'cursor-centre',
-      x1: 0, x2: 0, y1: top - 4, y2: top + height + 4,
+      id: isMinimap ? undefined : 'cursor-centre',
+      x1: 0, x2: 0, y1: 0, y2: ruleHeight,
       stroke: 'var(--hairline)', 'stroke-width': 1, opacity: 0.8,
-    }));
-
-    // Reading-point indicator centred on the answer scale when settled.
-    group.appendChild(el('circle', {
-      id: 'reading-spot',
-      cx: 0, cy: 0, r: 10,
     }));
 
     parent.appendChild(group);
@@ -927,19 +921,27 @@
    */
   function draw(svg, options, opts) {
     const o = opts || {};
+    const isMinimap = !!o.minimap;
+    const omitIds = !!(isMinimap || o.loupe);
     const face = o.face || 'front';
     const rows = rule669.layout(face); // throws on an unknown face
     const band = rule669.slideBand(face);
     const ruleHeight = rule669.height();
     const g = geometry(options);
 
+    const keptMeta = Array.from(svg.children || []).filter((c) => {
+      const tag = (c.tagName || c.name || '').toLowerCase();
+      return tag === 'title' || tag === 'desc';
+    });
     svg.innerHTML = '';
+    if (svg.children && Array.isArray(svg.children)) svg.children.length = 0;
+    for (const m of keptMeta) svg.appendChild(m);
     const extent = drawnExtent(options.axisPx);
     const total = extent.width;
     svg.setAttribute('viewBox', `${extent.left} 0 ${total} ${ruleHeight}`);
 
-    const stock = el('g', { id: 'stock' });
-    const slide = el('g', { id: 'slide' });
+    const stock = el('g', omitIds ? {} : { id: 'stock' });
+    const slide = el('g', omitIds ? {} : { id: 'slide' });
     svg.appendChild(stock);
     svg.appendChild(slide);
 
@@ -950,7 +952,7 @@
        read as a bar in a groove: its ends go behind the stock rather than over
        the table. */
     const defs = el('defs');
-    const clipId = `stock-clip-${svg.id || 'rule'}`;
+    const clipId = `stock-clip-${svg.id || (isMinimap ? 'minimap' : (o.loupe ? 'loupe' : 'rule'))}`;
     const clip = el('clipPath', { id: clipId });
     clip.appendChild(el('rect', {
       x: extent.left, y: 0, width: total, height: ruleHeight,
@@ -963,7 +965,7 @@
        slide is a separate bar. The seam between them is the gap, drawn as a
        shadowed edge so the eye reads two materials rather than one strip. */
     stock.appendChild(el('rect', {
-      id: 'stock-plate',
+      id: omitIds ? undefined : 'stock-plate',
       x: extent.left, y: 0, width: total, height: band.top,
       fill: 'var(--stock)', stroke: 'var(--stock-edge)', 'stroke-width': 1,
     }));
@@ -973,7 +975,7 @@
     }));
 
     const plate = el('rect', {
-      id: 'slide-plate',
+      id: omitIds ? undefined : 'slide-plate',
       x: extent.left, y: band.top, width: total, height: band.height,
       fill: 'var(--slide)', stroke: 'var(--slide-edge)', 'stroke-width': 1, rx: 2,
     });
@@ -995,7 +997,7 @@
        piece of material rather than a join between two. */
     const midline = rule669.slideMidline(face);
     slide.appendChild(el('line', {
-      id: 'slide-midline',
+      id: omitIds ? undefined : 'slide-midline',
       x1: extent.left, x2: extent.left + total,
       y1: midline, y2: midline,
       stroke: 'var(--slide-edge)',
@@ -1005,24 +1007,31 @@
 
     /* Rows, each on the piece it is printed on. */
     const rowGroups = new Map();
+    const rowLabels = new Map();
     for (const row of rows) {
-      rowGroups.set(row.name, drawRow(row.slide ? slide : stock, row, graduations(g, row), g));
+      rowGroups.set(row.name, drawRow(row.slide ? slide : stock, row, graduations(g, row), g, rowLabels));
     }
 
     /* End caps, drawn over the plates so they sit proud of the scales. */
     drawCap(svg, 'left', extent, ruleHeight);
     drawCap(svg, 'right', extent, ruleHeight);
 
-    const cursor = drawCursor(svg, band, ruleHeight);
-    const spot = Array.from(cursor.children).find((c) => c.getAttribute('id') === 'reading-spot') || null;
-    const guides = el('g', { id: 'reading-guides' });
+    const cursor = drawCursor(svg, band, ruleHeight, omitIds);
+    const guides = el('g', omitIds ? {} : { id: 'reading-guides' });
     svg.insertBefore ? svg.insertBefore(guides, cursor) : svg.appendChild(guides);
+    const xrayLayer = el('g', omitIds ? { class: 'xray-overlay' } : { id: 'xray-overlay', class: 'xray-overlay' });
+    svg.insertBefore ? svg.insertBefore(xrayLayer, cursor) : svg.appendChild(xrayLayer);
+    const focusCircle = el('circle', {
+      id: omitIds ? undefined : 'focus-circle',
+      cx: 0, cy: 0, r: 12,
+    });
+    svg.appendChild(focusCircle);
 
     let minimap = null;
-    if (o.minimap) minimap = drawMinimap(svg, extent, band, ruleHeight);
+    if (isMinimap) minimap = drawMinimap(svg, extent, band, ruleHeight);
 
     const parts = {
-      svg, rows, rowGroups, spot, guides,
+      svg, rows, rowGroups, rowLabels, focusCircle, guides, xrayLayer,
       geometry: g, stock, slide, cursor, minimap, band, face, extent,
     };
     return parts;
@@ -1034,7 +1043,7 @@
    * renderer needs no idea how wide that strip ends up on screen.
    */
   function drawMinimap(parent, extent, band, ruleHeight) {
-    const group = el('g', { id: 'minimap' });
+    const group = el('g', { id: 'minimap-overlay' });
 
     // A faint bar for the sliding band, so the slide's position has a track to
     // be read against.
@@ -1090,30 +1099,64 @@
   }
 
   /**
-   * Highlight the active scales and the answer reading point.
+   * Highlight the active scales, intro scales, answer row, focus circle, and
+   * lit printed scale numbers.
    */
   function highlight(parts, opts) {
     if (!parts || !parts.svg) return;
     const o = opts || {};
     const active = o.active || [];
+    const intro = o.intro || [];
     const answer = o.answer || null;
-    const showSpot = !!o.showSpot;
+    const focus = o.focus || null;
+    const litMarks = o.litMarks || [];
 
     if (parts.svg.classList) parts.svg.classList.toggle('has-active', active.length > 0);
     for (const row of parts.rows || []) {
       const group = parts.rowGroups && parts.rowGroups.get(row.name);
       if (!group || !group.classList) continue;
       group.classList.toggle('is-active', active.includes(row.name));
+      group.classList.toggle('is-intro', intro.includes(row.name));
       group.classList.toggle('is-answer', row.name === answer);
     }
 
-    if (parts.spot) {
-      const ansRow = answer && (parts.rows || []).find((r) => r.name === answer);
-      if (ansRow) {
-        parts.spot.setAttribute('cy', (ansRow.y - ansRow.height / 2).toFixed(1));
-        if (parts.spot.classList) parts.spot.classList.toggle('on', showSpot);
-      } else if (parts.spot.classList) {
-        parts.spot.classList.toggle('on', false);
+    if (parts.focusCircle) {
+      if (focus && focus.on) {
+        parts.focusCircle.setAttribute('cx', Number(focus.x).toFixed(1));
+        parts.focusCircle.setAttribute('cy', Number(focus.y).toFixed(1));
+        if (parts.focusCircle.classList) parts.focusCircle.classList.toggle('on', true);
+      } else if (parts.focusCircle.classList) {
+        parts.focusCircle.classList.toggle('on', false);
+      }
+    }
+
+    if (parts.rowLabels) {
+      for (const list of parts.rowLabels.values()) {
+        for (const item of list) {
+          if (item.node && item.node.classList) {
+            item.node.classList.toggle('is-lit', false);
+            item.node.classList.toggle('is-latest', false);
+            item.node.classList.toggle('is-final', false);
+          }
+        }
+      }
+      for (const entry of litMarks) {
+        const list = parts.rowLabels.get(entry.row);
+        if (!list) continue;
+        let best = null;
+        let bestDist = Infinity;
+        for (const item of list) {
+          const d = Math.abs(item.x - entry.x);
+          if (d <= 1.2 && d < bestDist) {
+            best = item;
+            bestDist = d;
+          }
+        }
+        if (best && best.node && best.node.classList) {
+          best.node.classList.toggle('is-lit', true);
+          best.node.classList.toggle('is-latest', !!entry.latest);
+          best.node.classList.toggle('is-final', !!entry.final);
+        }
       }
     }
   }
@@ -1127,7 +1170,9 @@
       const dot = s.indexOf('.');
       return dot >= 0 ? s.slice(dot) : s;
     }
-    return belowOne(Number(v.toFixed(3)), 2);
+    const rounded = Number(v.toFixed(3));
+    if (Math.abs(rounded) >= 1) return compact(rounded, 1);
+    return belowOne(rounded, 2);
   }
 
   /**
@@ -1135,8 +1180,9 @@
    * up to `targetValue` on `row`, ordered hierarchically by tick grade so a
    * reader can follow along step by step.
    */
-  function readingSteps(g, row, targetValue) {
+  function readingSteps(g, row, targetValue, opts) {
     if (!row || !row.scale || !row.regions || !Number.isFinite(targetValue)) return [];
+    const includeAnchor = !!(opts && opts.includeAnchor);
     const targetX = g.posOf(row.scale, targetValue);
     if (!Number.isFinite(targetX) || targetX < -1e-6 || targetX > g.axisPx + 1e-6) return [];
 
@@ -1151,6 +1197,7 @@
         v: exact.v,
         label: formatStepLabel(def, exact.v, exact.v, true),
         grade: exact.grade,
+        printed: includeAnchor ? true : undefined,
         isFinal: true,
         onTick: true,
       }];
@@ -1180,6 +1227,7 @@
       v: m.v,
       label: formatStepLabel(def, m.v, anchor.v, false),
       grade: m.grade,
+      printed: includeAnchor ? false : undefined,
       isFinal: false,
       onTick: true,
     }));
@@ -1191,8 +1239,240 @@
         v: targetValue,
         label: formatStepLabel(def, targetValue, anchor.v, false),
         grade: 2,
+        printed: includeAnchor ? false : undefined,
         isFinal: true,
         onTick: false,
+      });
+    }
+    if (out.length) out[out.length - 1].isFinal = true;
+
+    if (includeAnchor) {
+      return [{
+        x: anchor.x,
+        v: anchor.v,
+        label: formatStepLabel(def, anchor.v, anchor.v, true),
+        grade: anchor.grade,
+        printed: true,
+        isFinal: false,
+        onTick: true,
+      }].concat(out);
+    }
+    return out;
+  }
+
+  /**
+   * Count-along graduation steps from the starting index to `targetValue` on `row`.
+   */
+  function countSteps(g, row, targetValue, opts) {
+    if (!row || !row.scale || !row.regions || !Number.isFinite(targetValue)) return [];
+    const targetX = g.posOf(row.scale, targetValue);
+    if (!Number.isFinite(targetX) || targetX < -1e-6 || targetX > g.axisPx + 1e-6) return [];
+
+    const def = g.describe(row.scale);
+    const marks = collectRegionMarks(g, def, row);
+    const labelled = marks.filter((m) => m.label && m.label !== 'π');
+    const fromRight = !!(opts && opts.fromRight);
+
+    if (fromRight) {
+      const majors = labelled
+        .filter((m) => !m.small && m.x >= targetX - 0.5)
+        .sort((a, b) => b.x - a.x);
+      const out = majors.map((m) => ({
+        x: m.x,
+        v: m.v,
+        label: m.label,
+        grade: m.grade,
+        printed: true,
+        isFinal: false,
+        onTick: true,
+      }));
+      const last = out[out.length - 1];
+      if (last && Math.abs(last.x - targetX) <= 1.0) {
+        last.isFinal = true;
+        return out;
+      }
+      out.push({
+        x: targetX,
+        v: targetValue,
+        label: String(Number(targetValue.toPrecision(4))),
+        grade: 2,
+        printed: false,
+        isFinal: true,
+        onTick: !!marks.find((m) => Math.abs(m.x - targetX) <= 0.8),
+      });
+      return out;
+    }
+
+    const out = [];
+    if (def.kind === 'log') {
+      const targetDecade = Math.pow(10, Math.floor(Math.log10(targetValue) + 1e-9));
+      for (const m of labelled) {
+        const mDecade = Math.pow(10, Math.floor(Math.log10(m.v) + 1e-9));
+        if (mDecade < targetDecade && Math.abs(m.v - mDecade) < 1e-9) {
+          out.push({
+            x: m.x, v: m.v, label: m.label, grade: m.grade,
+            printed: true, isFinal: false, onTick: true,
+          });
+        }
+      }
+
+      let anchor = null;
+      for (const m of labelled) {
+        if (m.x <= targetX + 0.5) anchor = m;
+        else break;
+      }
+      if (!anchor) return out;
+
+      if (anchor.small) {
+        const decMark = labelled.find((m) => Math.abs(m.v - targetDecade) < 1e-9);
+        if (decMark && !out.some((s) => Math.abs(s.x - decMark.x) < 0.5)) {
+          out.push({
+            x: decMark.x, v: decMark.v, label: decMark.label, grade: decMark.grade,
+            printed: true, isFinal: false, onTick: true,
+          });
+        }
+        for (const m of labelled) {
+          if (m.small && m.v >= targetDecade && m.x <= anchor.x + 0.5) {
+            out.push({
+              x: m.x, v: m.v, label: formatStepLabel(def, m.v, m.v, true),
+              grade: m.grade, printed: true, isFinal: false, onTick: true,
+            });
+          }
+        }
+      } else {
+        for (const m of labelled) {
+          if (!m.small && m.v >= targetDecade - 1e-9 && m.x <= anchor.x + 0.5) {
+            const mult = m.v / targetDecade;
+            if (Math.abs(mult - Math.round(mult)) < 1e-6) {
+              out.push({
+                x: m.x, v: m.v, label: m.label, grade: m.grade,
+                printed: true, isFinal: false, onTick: true,
+              });
+            }
+          }
+        }
+      }
+
+      const lastPrinted = out[out.length - 1];
+      if (lastPrinted && Math.abs(lastPrinted.x - targetX) <= 1.0) {
+        lastPrinted.isFinal = true;
+        return out;
+      }
+
+      const subSteps = readingSteps(g, row, targetValue);
+      let prevX = lastPrinted ? lastPrinted.x : -Infinity;
+      for (const s of subSteps) {
+        const full = s.isFinal || (s.x - prevX >= 12);
+        out.push({
+          x: s.x,
+          v: s.v,
+          label: formatStepLabel(def, s.v, anchor.v, full),
+          grade: s.grade,
+          printed: false,
+          isFinal: s.isFinal,
+          onTick: s.onTick,
+        });
+        prevX = s.x;
+      }
+      if (out.length) out[out.length - 1].isFinal = true;
+      return out;
+    }
+
+    if (def.kind === 'projected') {
+      let anchor = null;
+      for (const m of labelled) {
+        if (m.x <= targetX + 0.5) anchor = m;
+        else break;
+      }
+      const isSrt = def.decadeShift === 2;
+      for (const m of labelled) {
+        const major = isSrt
+          ? Math.abs(m.v - Math.round(m.v)) < 1e-6 || Math.abs(m.v - 0.6) < 1e-6
+          : Math.abs(m.v % 10) < 1e-6;
+        if (m.x <= targetX + 0.5 && major) {
+          out.push({
+            x: m.x, v: m.v, label: m.label, grade: m.grade,
+            printed: true, isFinal: false, onTick: true,
+          });
+        }
+      }
+      if (anchor && !out.some((s) => Math.abs(s.x - anchor.x) < 0.5)) {
+        out.push({
+          x: anchor.x, v: anchor.v, label: anchor.label, grade: anchor.grade,
+          printed: true, isFinal: false, onTick: true,
+        });
+      }
+      const last = out[out.length - 1];
+      if (last && Math.abs(last.x - targetX) <= 1.0) {
+        last.isFinal = true;
+        return out;
+      }
+      for (const s of readingSteps(g, row, targetValue)) {
+        out.push({
+          x: s.x, v: s.v, label: s.label, grade: s.grade,
+          printed: false, isFinal: s.isFinal, onTick: s.onTick,
+        });
+      }
+      if (out.length) out[out.length - 1].isFinal = true;
+      return out;
+    }
+
+    if (def.kind === 'log-log' || def.kind === 'reciprocal') {
+      let anchor = null;
+      const upTo = [];
+      for (const m of labelled) {
+        if (m.x <= targetX + 0.5) {
+          anchor = m;
+          upTo.push(m);
+        } else break;
+      }
+      const maxLandmarks = 5;
+      const stride = upTo.length > maxLandmarks ? Math.ceil(upTo.length / maxLandmarks) : 1;
+      upTo.forEach((m, idx) => {
+        if (idx === 0 || idx === upTo.length - 1 || idx % stride === 0) {
+          out.push({
+            x: m.x, v: m.v, label: m.label, grade: m.grade,
+            printed: true, isFinal: false, onTick: true,
+          });
+        }
+      });
+      const last = out[out.length - 1];
+      if (last && Math.abs(last.x - targetX) <= 1.0) {
+        last.isFinal = true;
+        return out;
+      }
+      if (anchor) {
+        for (const s of readingSteps(g, row, targetValue)) {
+          out.push({
+            x: s.x, v: s.v, label: s.label, grade: s.grade,
+            printed: false, isFinal: s.isFinal, onTick: s.onTick,
+          });
+        }
+      }
+      if (out.length) out[out.length - 1].isFinal = true;
+      return out;
+    }
+
+    // Linear (L) or fallback: walk labelled marks up to anchor, then sub-steps.
+    let anchor = null;
+    for (const m of labelled) {
+      if (m.x <= targetX + 0.5) {
+        anchor = m;
+        out.push({
+          x: m.x, v: m.v, label: m.label, grade: m.grade,
+          printed: true, isFinal: false, onTick: true,
+        });
+      } else break;
+    }
+    const last = out[out.length - 1];
+    if (last && Math.abs(last.x - targetX) <= 1.0) {
+      last.isFinal = true;
+      return out;
+    }
+    for (const s of readingSteps(g, row, targetValue)) {
+      out.push({
+        x: s.x, v: s.v, label: s.label, grade: s.grade,
+        printed: false, isFinal: s.isFinal, onTick: s.onTick,
       });
     }
     if (out.length) out[out.length - 1].isFinal = true;
@@ -1262,8 +1542,579 @@
     }
   }
 
+  /**
+   * Draw highlighted ticks and unprinted callout labels across arbitrary rows.
+   */
+  function guides(parts, opts) {
+    if (!parts || !parts.guides) return;
+    const host = parts.guides;
+    host.innerHTML = '';
+    if (host.children && Array.isArray(host.children)) host.children.length = 0;
+
+    const o = opts || {};
+    const marks = o.marks || [];
+    if (!marks.length) return;
+    const slideX = o.slideX || 0;
+    const lastRightByRow = new Map();
+
+    for (let i = 0; i < marks.length; i++) {
+      const m = marks[i];
+      const row = (parts.rows || []).find((r) => r.name === m.rowName);
+      if (!row) continue;
+
+      const offset = row.slide ? slideX : 0;
+      const x = m.x + offset;
+      const mirrored = !!row.mirror;
+      const tickBase = mirrored ? row.y - row.height : row.y;
+      const tickDir = mirrored ? 1 : -1;
+      const suffix = (m.isFinal ? ' is-final' : '') + (m.isLatest ? ' is-latest' : '');
+
+      const grade = GRADES[m.grade] || GRADES[1];
+      const tickAttrs = {
+        class: `reading-tick${suffix}`,
+        'data-step': i,
+        'data-row': row.name,
+        x1: x.toFixed(1),
+        x2: x.toFixed(1),
+        y1: tickBase.toFixed(1),
+        y2: (tickBase + tickDir * row.height * grade.len).toFixed(1),
+      };
+      if (m.onTick === false) tickAttrs['stroke-dasharray'] = '2 1.5';
+      host.appendChild(el('line', tickAttrs));
+
+      if (m.printed) continue;
+
+      const tier1Y = mirrored
+        ? tickBase + row.height * GRADES[1].len + 1.2 + 5.2 * 0.72
+        : tickBase - row.height * GRADES[1].len - 1.2;
+      const tier2Y = mirrored
+        ? tickBase + row.height * rule669.TALLEST_GRADUATION + 1.8 + 9 * 0.72
+        : tickBase - row.height * rule669.TALLEST_GRADUATION - 3.6;
+
+      const size = m.isFinal ? 6.2 : 5.2;
+      const labelText = String(m.label || '');
+      const halfW = (labelText.length * 2.8) / 2;
+      const prevRight = lastRightByRow.has(row.name) ? lastRightByRow.get(row.name) : -Infinity;
+      if (!m.isFinal && x - halfW <= prevRight + 0.8) continue;
+      if (!m.isFinal) lastRightByRow.set(row.name, x + halfW);
+
+      const text = el('text', {
+        class: `reading-label${suffix}`,
+        'data-step': i,
+        'data-row': row.name,
+        x: x.toFixed(1),
+        y: (m.isFinal ? tier2Y : tier1Y).toFixed(1),
+        'text-anchor': 'middle',
+        'font-size': size.toFixed(1),
+      });
+      text.textContent = labelText;
+      host.appendChild(text);
+    }
+  }
+
+  /**
+   * Expand a plan's semantic `stages` into fine-grained animation beats.
+   */
+  function buildBeats(planObj, g, rows) {
+    if (!planObj || !planObj.supported || !Array.isArray(planObj.stages) || !planObj.stages.length) {
+      return [];
+    }
+    const rowByName = (name) => (rows || []).find((r) => r.name === name) || null;
+    const rowCenterY = (row) => row.y - row.height / 2;
+
+    const beats = [];
+    let slide = 0;
+    let cursor = 0;
+    let focusX = 0;
+    let focusY = rows && rows.length ? rowCenterY(rows[0]) : 0;
+    let focusOn = false;
+
+    const withFlags = (list) => list.map((m, idx) => Object.assign({}, m, {
+      isLatest: idx === list.length - 1,
+    }));
+
+    planObj.stages.forEach((stage, major) => {
+      if (stage.kind === 'intro') {
+        const firstRow = rowByName(stage.scales && stage.scales[0]) || (rows && rows[0]);
+        focusY = firstRow ? rowCenterY(firstRow) : focusY;
+        beats.push({
+          major,
+          minor: false,
+          kind: 'scales',
+          durationMs: 1200,
+          slide,
+          cursor,
+          focusX,
+          focusY,
+          focusOn: false,
+          zoomMode: 'overview',
+          introScales: stage.scales || [],
+          answerScale: null,
+          marks: [],
+          label: `Highlight ${(stage.scales || []).join(' & ')} scales`,
+        });
+        return;
+      }
+
+      if (stage.kind === 'slide-to') {
+        const slideRow = rowByName(stage.slideScale);
+        const targetRow = rowByName(stage.targetScale);
+        if (!slideRow || !targetRow) return;
+
+        const indexX = g.posOf(slideRow.scale, stage.indexValue);
+        const indexLabel = stage.indexValue === 10 ? '1' : String(stage.indexValue);
+        const cIndexMark = {
+          rowName: slideRow.name,
+          x: indexX,
+          label: indexLabel,
+          grade: 0,
+          printed: true,
+          isFinal: false,
+          onTick: true,
+        };
+
+        focusX = slide + indexX;
+        focusY = rowCenterY(slideRow);
+        focusOn = true;
+        beats.push({
+          major,
+          minor: true,
+          kind: 'mark',
+          durationMs: 850,
+          slide,
+          cursor,
+          focusX,
+          focusY,
+          focusOn: true,
+          zoomMode: 'close',
+          introScales: [],
+          answerScale: null,
+          marks: [Object.assign({}, cIndexMark, { isLatest: true })],
+          label: `Highlight ${slideRow.name} index (${indexLabel})`,
+        });
+
+        let steps = countSteps(g, targetRow, stage.targetValue, { fromRight: !!stage.fromRight });
+        if (!steps.length) {
+          const rawTx = g.posOf(targetRow.scale, stage.targetValue);
+          const tx = Number.isFinite(rawTx) ? Math.max(0, Math.min(g.axisPx, rawTx)) : 0;
+          steps = [{
+            x: tx, v: stage.targetValue, label: String(stage.targetValue),
+            grade: 2, printed: false, isFinal: true, onTick: false,
+          }];
+        }
+
+        const acc = [];
+        steps.forEach((s, i) => {
+          const isLast = i === steps.length - 1;
+          const nextSlide = s.x - indexX;
+          const moved = Math.abs(nextSlide - slide) > 0.5;
+          slide = nextSlide;
+          focusX = s.x;
+          focusY = rowCenterY(targetRow);
+          focusOn = true;
+          acc.push({
+            rowName: targetRow.name,
+            x: s.x,
+            label: s.label,
+            grade: s.grade,
+            printed: s.printed,
+            isFinal: s.isFinal,
+            onTick: s.onTick,
+          });
+          const dMarks = withFlags(acc);
+          const allMarks = [Object.assign({}, cIndexMark, { isLatest: false })].concat(dMarks);
+          beats.push({
+            major,
+            minor: !isLast,
+            kind: moved ? 'move' : 'mark',
+            durationMs: moved ? 900 : 800,
+            slide,
+            cursor,
+            focusX,
+            focusY,
+            focusOn: true,
+            zoomMode: 'close',
+            introScales: [],
+            answerScale: null,
+            marks: allMarks,
+            label: moved
+              ? `Slide ${slideRow.name} to ${s.label} on ${targetRow.name}`
+              : `Count ${s.label} on ${targetRow.name}`,
+          });
+        });
+        return;
+      }
+
+      if (stage.kind === 'cursor-to') {
+        const row = rowByName(stage.scale);
+        if (!row) return;
+        const offset = row.slide ? slide : 0;
+
+        let steps;
+        if (stage.direct) {
+          const tx = g.posOf(row.scale, stage.value);
+          steps = [{
+            x: tx,
+            v: stage.value,
+            label: String(stage.value),
+            grade: 0,
+            printed: true,
+            isFinal: true,
+            onTick: true,
+          }];
+        } else {
+          steps = countSteps(g, row, stage.value, { fromRight: !!stage.fromRight });
+          if (!steps.length) {
+            const rawTx = g.posOf(row.scale, stage.value);
+            const tx = Number.isFinite(rawTx) ? Math.max(0, Math.min(g.axisPx, rawTx)) : 0;
+            steps = [{
+              x: tx, v: stage.value, label: String(stage.value),
+              grade: 2, printed: false, isFinal: true, onTick: false,
+            }];
+          }
+        }
+
+        const acc = [];
+        steps.forEach((s, i) => {
+          const isLast = i === steps.length - 1;
+          cursor = offset + s.x;
+          focusX = cursor;
+          focusY = rowCenterY(row);
+          focusOn = true;
+          acc.push({
+            rowName: row.name,
+            x: s.x,
+            label: s.label,
+            grade: s.grade,
+            printed: s.printed,
+            isFinal: s.isFinal,
+            onTick: s.onTick,
+          });
+          beats.push({
+            major,
+            minor: !isLast,
+            kind: 'move',
+            durationMs: 900,
+            slide,
+            cursor,
+            focusX,
+            focusY,
+            focusOn: true,
+            zoomMode: 'close',
+            introScales: [],
+            answerScale: null,
+            marks: withFlags(acc),
+            label: `Move cursor to ${s.label} on ${row.name}`,
+          });
+        });
+        return;
+      }
+
+      if (stage.kind === 'align-slide') {
+        const slideRow = rowByName(stage.slideScale);
+        const targetRow = rowByName(stage.targetScale);
+        if (!slideRow || !targetRow) return;
+
+        focusX = cursor;
+        focusY = rowCenterY(slideRow);
+        focusOn = true;
+        beats.push({
+          major,
+          minor: true,
+          kind: 'focus',
+          durationMs: 850,
+          slide,
+          cursor,
+          focusX,
+          focusY,
+          focusOn: true,
+          zoomMode: 'close',
+          introScales: [],
+          answerScale: null,
+          marks: [],
+          label: `Focus on ${slideRow.name}`,
+        });
+
+        const valX = g.posOf(slideRow.scale, stage.value);
+        slide = cursor - valX;
+        beats.push({
+          major,
+          minor: false,
+          kind: 'move',
+          durationMs: 1100,
+          slide,
+          cursor,
+          focusX: cursor,
+          focusY,
+          focusOn: true,
+          zoomMode: 'close',
+          introScales: [],
+          answerScale: null,
+          marks: [{
+            rowName: slideRow.name,
+            x: valX,
+            label: String(stage.value),
+            grade: 1,
+            printed: false,
+            isFinal: true,
+            isLatest: true,
+            onTick: true,
+          }],
+          label: `Slide ${stage.value} on ${slideRow.name} under cursor`,
+        });
+        return;
+      }
+
+      if (stage.kind === 'read') {
+        const row = rowByName(stage.scale);
+        if (!row) return;
+        const targetY = rowCenterY(row);
+
+        let rSteps = readingSteps(g, row, stage.value, { includeAnchor: true });
+        if (!rSteps.length) {
+          const rawRx = g.posOf(row.scale, stage.value);
+          const rx = Number.isFinite(rawRx) ? Math.max(0, Math.min(g.axisPx, rawRx)) : 0;
+          rSteps = [{
+            x: rx, v: stage.value, label: String(stage.value),
+            grade: 2, printed: false, isFinal: true, onTick: false,
+          }];
+        }
+
+        if (!focusOn || Math.abs(focusY - targetY) > 0.5 || stage.fromScale !== stage.scale) {
+          focusX = cursor;
+          focusY = targetY;
+          focusOn = true;
+          beats.push({
+            major,
+            minor: true,
+            kind: 'focus',
+            durationMs: 950,
+            slide,
+            cursor,
+            focusX,
+            focusY,
+            focusOn: true,
+            zoomMode: 'close',
+            introScales: [],
+            answerScale: row.name,
+            marks: [],
+            label: `Move focus circle to ${row.name}`,
+          });
+        }
+
+        const acc = [];
+        rSteps.forEach((s, i) => {
+          const isLast = i === rSteps.length - 1;
+          acc.push({
+            rowName: row.name,
+            x: s.x,
+            label: s.label,
+            grade: s.grade,
+            printed: s.printed,
+            isFinal: s.isFinal,
+            onTick: s.onTick,
+          });
+          beats.push({
+            major,
+            minor: !isLast,
+            kind: 'read',
+            durationMs: 850,
+            slide,
+            cursor,
+            focusX: cursor,
+            focusY: targetY,
+            focusOn: true,
+            zoomMode: 'close',
+            introScales: [],
+            answerScale: row.name,
+            marks: withFlags(acc),
+            label: isLast ? `Read ${s.label} on ${row.name}` : `Highlight ${s.label} on ${row.name}`,
+          });
+        });
+      }
+    });
+
+    return beats;
+  }
+
+  /**
+   * Draw a compact sticky left-hand legend gutter matching the current face.
+   */
+  function drawLegends(svg, options, opts) {
+    const o = opts || {};
+    const face = o.face || 'front';
+    const rows = rule669.layout(face);
+    const band = rule669.slideBand(face);
+    const ruleHeight = rule669.height();
+    const extent = drawnExtent(options.axisPx);
+    const gutterW = 38;
+    const gutterLeft = -gutterW;
+
+    svg.innerHTML = '';
+    if (svg.children && Array.isArray(svg.children)) svg.children.length = 0;
+    svg.setAttribute('viewBox', `${gutterLeft} 0 ${gutterW} ${ruleHeight}`);
+
+    svg.appendChild(el('rect', {
+      x: gutterLeft, y: 0, width: gutterW, height: band.top,
+      fill: 'var(--stock)', stroke: 'var(--stock-edge)', 'stroke-width': 1,
+    }));
+    svg.appendChild(el('rect', {
+      x: gutterLeft, y: band.bottom, width: gutterW, height: ruleHeight - band.bottom,
+      fill: 'var(--stock)', stroke: 'var(--stock-edge)', 'stroke-width': 1,
+    }));
+    svg.appendChild(el('rect', {
+      x: gutterLeft, y: band.top, width: gutterW, height: band.height,
+      fill: 'var(--slide)', stroke: 'var(--slide-edge)', 'stroke-width': 1,
+    }));
+
+    const rowGroups = new Map();
+    for (const row of rows) {
+      const group = el('g', { class: `row${row.slide ? ' on-slide' : ''}`, 'data-row': row.name });
+      group.appendChild(el('rect', {
+        class: 'answer-band',
+        x: gutterLeft,
+        y: (row.y - row.height).toFixed(1),
+        width: gutterW,
+        height: row.height.toFixed(1),
+        fill: 'rgba(242,166,90,.22)',
+        opacity: 0,
+      }));
+      const ink = row.slide ? 'var(--slide-ink)' : 'var(--rule-ink)';
+      const name = el('text', {
+        class: 'scale-legend',
+        x: -6,
+        y: (row.y - row.height * 0.5 + 3.5).toFixed(1),
+        'text-anchor': 'end',
+        fill: ink,
+        'font-size': 10,
+        'letter-spacing': 0.4,
+        opacity: 0.92,
+      });
+      name.textContent = row.label;
+      group.appendChild(name);
+      svg.appendChild(group);
+      rowGroups.set(row.name, group);
+    }
+
+    return { svg, rows, rowGroups, extent, gutterLeft, gutterW, ruleHeight };
+  }
+
+  function highlightLegends(legendParts, opts) {
+    if (!legendParts || !legendParts.svg) return;
+    const o = opts || {};
+    const active = o.active || [];
+    const intro = o.intro || [];
+    const answer = o.answer || null;
+    if (legendParts.svg.classList) {
+      legendParts.svg.classList.toggle('has-active', active.length > 0);
+    }
+    for (const row of legendParts.rows || []) {
+      const group = legendParts.rowGroups && legendParts.rowGroups.get(row.name);
+      if (!group || !group.classList) continue;
+      group.classList.toggle('is-active', active.includes(row.name));
+      group.classList.toggle('is-intro', intro.includes(row.name));
+      group.classList.toggle('is-answer', row.name === answer);
+    }
+  }
+
+  function fmtShort(v) {
+    if (!Number.isFinite(v)) return '?';
+    return String(Number(v.toPrecision(3)));
+  }
+
+  /**
+   * Draw logarithmic distance X-Ray bars onto `parts.xrayLayer`.
+   */
+  function xray(parts, opts) {
+    if (!parts || !parts.xrayLayer) return;
+    const host = parts.xrayLayer;
+    host.innerHTML = '';
+    if (host.children && Array.isArray(host.children)) host.children.length = 0;
+    const o = opts || {};
+    if (!o.enabled) return;
+
+    const g = parts.geometry;
+    const slideX = o.slideX || 0;
+    const cursorX = o.cursorX || 0;
+    const active = o.activeScales || [];
+
+    const drawBar = (xA, xB, yTop, h, cls, labelText) => {
+      const left = Math.min(xA, xB);
+      const width = Math.abs(xB - xA);
+      if (width < 2) return;
+      host.appendChild(el('rect', {
+        class: cls,
+        x: left.toFixed(1),
+        y: yTop.toFixed(1),
+        width: width.toFixed(1),
+        height: h.toFixed(1),
+        rx: 2,
+      }));
+      if (width >= 28 && labelText) {
+        const text = el('text', {
+          class: 'xray-label',
+          x: (left + width / 2).toFixed(1),
+          y: (yTop + h / 2 + 2.2).toFixed(1),
+          'text-anchor': 'middle',
+        });
+        text.textContent = labelText;
+        host.appendChild(text);
+      }
+    };
+
+    if (Math.abs(slideX) > 2) {
+      const stockRow = parts.rows.find((r) => !r.slide && active.includes(r.name))
+        || parts.rows.find((r) => r.name === 'D');
+      const slideRow = parts.rows.find((r) => r.slide && active.includes(r.name))
+        || parts.rows.find((r) => r.name === 'C');
+      if (!stockRow || !slideRow) return;
+
+      const x0 = slideX >= 0 ? 0 : g.axisPx;
+      const x1 = slideX >= 0 ? slideX : g.axisPx + slideX;
+      const stockTop = stockRow.y - stockRow.height * 0.45;
+      const slideTop = slideRow.y - slideRow.height * 0.45;
+
+      drawBar(x0, x1, stockTop, 7, 'xray-bar is-stock', `log(${fmtShort(g.read('D', x1))})`);
+      drawBar(x1, cursorX, slideTop, 7, 'xray-bar is-slide',
+        `${cursorX >= x1 ? '+' : '−'} log(${fmtShort(g.read('C', cursorX, slideX))})`);
+
+      if (cursorX > 4) {
+        const totalY = stockRow.y - 2;
+        host.appendChild(el('line', {
+          class: 'xray-total',
+          x1: '0', x2: cursorX.toFixed(1),
+          y1: totalY.toFixed(1), y2: totalY.toFixed(1),
+        }));
+        const tot = el('text', {
+          class: 'xray-label',
+          x: Math.min(g.axisPx - 24, cursorX + 4).toFixed(1),
+          y: (totalY - 2.5).toFixed(1),
+          'text-anchor': 'start',
+        });
+        tot.textContent = `= ${fmtShort(g.read(stockRow.scale, cursorX))}`;
+        host.appendChild(tot);
+      }
+    } else if (cursorX > 2) {
+      const stockRow = parts.rows.find((r) => active.includes(r.name))
+        || parts.rows.find((r) => r.name === 'D');
+      if (!stockRow) return;
+      const pct = ((cursorX / g.axisPx) * 100).toFixed(0);
+      drawBar(0, cursorX, stockRow.y - stockRow.height * 0.45, 7, 'xray-bar is-stock', `d = ${pct}% of decade`);
+    }
+  }
+
+  /**
+   * Filter beats for Guided (all beats) vs Direct (major beats only) mode.
+   */
+  function filterBeats(beats, opts) {
+    if (!Array.isArray(beats)) return [];
+    if (opts && opts.guided === false) return beats.filter((b) => !b.minor);
+    return beats.slice();
+  }
+
   return {
-    draw, move, highlight, readingSteps, reading, graduations, drawnExtent,
+    draw, drawLegends, highlightLegends, move, highlight, xray,
+    readingSteps, countSteps, buildBeats, filterBeats, reading, guides, graduations, drawnExtent,
     LEGEND_GAP, MIN_TICK,
     baseStep, snap125, resolveLabel, cyclicLabel, logLabel, belowOne,
   };

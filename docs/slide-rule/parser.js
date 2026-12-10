@@ -6,11 +6,10 @@
  * user's typed arithmetic is exactly the kind of input that should never reach
  * an evaluator that can execute it.
  *
- * Two functions cross the seam. `parse` turns text into a tree, which the input
- * panel walks to show the user how their expression was grouped. `evaluate`
- * turns that tree into a number, converting trig from degrees on the way, since
- * a slide rule is graduated in degrees and nobody typing `sin(30)` into an
- * engineering tool means radians.
+ * Two functions cross the seam. `parse` turns text into an AST, and
+ * `evaluate` turns that tree into a number, converting trig from degrees on
+ * the way, since a slide rule is graduated in degrees and nobody typing
+ * `sin(30)` into an engineering tool means radians.
  *
  * Errors carry an `index` so the UI can put a caret under the offending
  * character rather than printing a stack trace.
@@ -56,6 +55,7 @@
     sqrt: { arity: 1, domain: (x) => x >= 0, apply: Math.sqrt, label: 'sqrt' },
     cbrt: { arity: 1, domain: () => true, apply: Math.cbrt, label: 'cbrt' },
     ln: { arity: 1, domain: (x) => x > 0, apply: Math.log, label: 'ln' },
+    exp: { arity: 1, domain: () => true, apply: Math.exp, label: 'exp' },
     log: { arity: 1, domain: (x) => x > 0, apply: Math.log10, label: 'log10' },
     log10: { arity: 1, domain: (x) => x > 0, apply: Math.log10, label: 'log10' },
     sin: {
@@ -67,8 +67,11 @@
       apply: (deg) => Math.cos(deg / DEG), degreesIn: true,
     },
     tan: {
-      arity: 1, domain: () => true, label: 'tan',
-      apply: (deg) => Math.tan(deg / DEG), degreesIn: true,
+      arity: 1,
+      domain: (deg) => Math.abs((Math.abs(deg) % 180) - 90) > 1e-9,
+      label: 'tan',
+      apply: (deg) => Math.tan(deg / DEG),
+      degreesIn: true,
     },
     asin: {
       arity: 1, domain: (x) => x >= -1 && x <= 1, label: 'asin',
@@ -84,17 +87,10 @@
     },
   };
 
-  const OPERATORS = {
-    '+': { prec: 1, right: false },
-    '-': { prec: 1, right: false },
-    '*': { prec: 2, right: false },
-    '/': { prec: 2, right: false },
-    '^': { prec: 3, right: true },
-  };
-
   // Accepted spellings that are folded onto a canonical operator, so the tree
   // the UI displays never contains two different nodes for the same meaning.
   const ALIASES = { '×': '*', '·': '*', '÷': '/', '−': '-', '**': '^' };
+  const CONSTANTS = { pi: Math.PI, 'π': Math.PI, e: Math.E };
 
   class Parser {
     constructor(text) {
@@ -125,11 +121,12 @@
       for (;;) {
         this.skipSpace();
         const ch = this.peek();
-        const op = ch === '^' ? '^' : ALIASES[ch];
-        if (ch !== '+' && ch !== '-' && op !== '*' && op !== '/') return left;
+        const op = ALIASES[ch] || ch;
+        if (op !== '+' && op !== '-') return left;
+        const opPos = this.pos;
         this.pos++;
-        const right = op === '^' ? this.parseExponent() : this.parseTerm();
-        left = { kind: 'binary', operator: ch === '+' || ch === '-' ? ch : op, left, right };
+        const right = this.parseTerm();
+        left = { kind: 'binary', operator: op, left, right, index: opPos };
       }
     }
 
@@ -138,11 +135,12 @@
       for (;;) {
         this.skipSpace();
         const ch = this.peek();
-        const op = ch === '*' ? '*' : ch === '/' ? '/' : ALIASES[ch];
+        const op = ALIASES[ch] || ch;
         if (op !== '*' && op !== '/') return left;
+        const opPos = this.pos;
         this.pos++;
         const right = this.parseUnary();
-        left = { kind: 'binary', operator: op, left, right };
+        left = { kind: 'binary', operator: op, left, right, index: opPos };
       }
     }
 
@@ -153,11 +151,12 @@
     parseUnary() {
       this.skipSpace();
       const ch = this.peek();
-      if (ch === '-') {
+      const op = ALIASES[ch] || ch;
+      if (op === '-') {
         this.pos++;
         return { kind: 'unary', operator: '-', argument: this.parseUnary() };
       }
-      if (ch === '+') {
+      if (op === '+') {
         this.pos++;
         return this.parseUnary();
       }
@@ -177,17 +176,19 @@
       const base = this.parsePrimary();
       this.skipSpace();
       if (this.text.startsWith('**', this.pos)) {
+        const opPos = this.pos;
         this.pos += 2;
         return {
           kind: 'binary', operator: '^', left: base,
-          right: this.parseSigned(), rightAssoc: true,
+          right: this.parseSigned(), rightAssoc: true, index: opPos,
         };
       }
       if (this.peek() === '^') {
+        const opPos = this.pos;
         this.pos++;
         return {
           kind: 'binary', operator: '^', left: base,
-          right: this.parseSigned(), rightAssoc: true,
+          right: this.parseSigned(), rightAssoc: true, index: opPos,
         };
       }
       return base;
@@ -197,11 +198,12 @@
     parseSigned() {
       this.skipSpace();
       const ch = this.peek();
-      if (ch === '-') {
+      const op = ALIASES[ch] || ch;
+      if (op === '-') {
         this.pos++;
         return { kind: 'unary', operator: '-', argument: this.parseExponent() };
       }
-      if (ch === '+') {
+      if (op === '+') {
         this.pos++;
         return this.parseExponent();
       }
@@ -224,6 +226,12 @@
 
       if (/[0-9.]/.test(ch)) return this.parseNumber();
 
+      if (ch === 'π') {
+        const start = this.pos;
+        this.pos++;
+        return { kind: 'number', value: Math.PI, text: 'π', position: start };
+      }
+
       if (/[A-Za-z]/.test(ch)) return this.parseCall();
 
       // Anything else is either a known operator spelling or a typo. Report the
@@ -236,14 +244,21 @@
 
     parseNumber() {
       const start = this.pos;
-      while (this.pos < this.text.length && /[0-9]/.test(this.peek())) this.pos++;
+      let hasDigits = false;
+      while (this.pos < this.text.length && /[0-9]/.test(this.peek())) {
+        hasDigits = true;
+        this.pos++;
+      }
 
       // A '.' is only part of the number when a digit follows it, so the
       // trailing dot in "2 + ." is reported rather than silently eaten.
       if (this.peek() === '.' && /[0-9]/.test(this.peek(1))) {
+        hasDigits = true;
         this.pos++;
         while (this.pos < this.text.length && /[0-9]/.test(this.peek())) this.pos++;
       }
+
+      if (!hasDigits) this.fail('expected a number', start);
 
       if (this.peek() === 'e' || this.peek() === 'E') {
         const mark = this.pos;
@@ -270,10 +285,15 @@
       // evaluate() where the character position is no longer available.
       const source = this.text.slice(start, this.pos);
       const name = source.toLowerCase();
+
+      this.skipSpace();
+      if (Object.prototype.hasOwnProperty.call(CONSTANTS, name) && this.peek() !== '(') {
+        return { kind: 'number', value: CONSTANTS[name], text: source, position: start };
+      }
+
       const fn = FUNCTIONS[name];
       if (!fn) this.fail(`unknown function "${source}"`, start);
 
-      this.skipSpace();
       if (this.peek() !== '(') {
         // A bare known name is a typo rather than an unknown variable: this
         // expression language has no variables, so the fix is "add brackets".
@@ -334,22 +354,23 @@
       case 'binary': {
         const a = evaluate(ast.left);
         const b = evaluate(ast.right);
+        const at = ast.index !== undefined ? ast.index : 0;
         switch (ast.operator) {
           case '+': return a + b;
           case '-': return a - b;
           case '*': return a * b;
           case '/':
-            if (b === 0) throw new ParseError('division by zero', 0);
+            if (b === 0) throw new ParseError('division by zero', at);
             return a / b;
           case '^': {
             const v = Math.pow(a, b);
             if (!Number.isFinite(v)) {
-              throw new ParseError('that power has no finite value', 0);
+              throw new ParseError('that power has no finite value', at);
             }
             return v;
           }
           default:
-            throw new ParseError(`unknown operator "${ast.operator}"`, 0);
+            throw new ParseError(`unknown operator "${ast.operator}"`, at);
         }
       }
 

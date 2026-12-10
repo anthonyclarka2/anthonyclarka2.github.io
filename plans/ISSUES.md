@@ -312,12 +312,12 @@ the specification in `ISSUES.md` and asserts it:
 ```js
 const SPEC = {
   front: {
-    order: ['LL01', 'L', 'K', 'A', 'CF', 'CIF', 'CI', 'C', 'D', 'DI', 'LL1'],
+    order: ['LL02', 'LL03', 'DF', 'CF', 'CIF', 'CI', 'C', 'D', 'LL3', 'LL2'],
     slide: ['CF', 'CIF', 'CI', 'C'],
     midlineBetween: ['CIF', 'CI'],
   },
   back: {
-    order: ['LL02', 'LL03', 'DF', 'B', 'T', 'SRT', 'S', 'D', 'LL3', 'LL2'],
+    order: ['LL01', 'L', 'K', 'A', 'B', 'T', 'SRT', 'S', 'D', 'DI', 'LL1'],
     slide: ['B', 'T', 'SRT', 'S'],
     midlineBetween: ['B', 'T'],
   },

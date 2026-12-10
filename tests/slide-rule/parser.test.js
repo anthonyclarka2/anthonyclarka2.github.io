@@ -238,6 +238,19 @@ test('a nested domain error blames the function actually at fault', () => {
   assert.equal(err.index, 3, 'index 3 is the inner sqrt');
 });
 
-test('division by zero is reported', () => {
-  assert.throws(() => run('1 / 0'), ParseError);
+test('division by zero is reported at the operator index', () => {
+  const err = failureRun('12 / 0');
+  assert.match(err.message, /division by zero/i);
+  assert.equal(err.index, 3, 'index 3 is the / operator');
+});
+
+test('unicode minus, bare dot rejection, constants pi/π/e, and exp()', () => {
+  close(run('5 − 2'), 3, 'unicode minus binary');
+  close(run('−2 * 3'), -6, 'unicode minus unary');
+  assert.throws(() => parse('(.)'), ParseError, 'bare dot rejected');
+  close(run('pi * 2'), Math.PI * 2, 'pi constant');
+  close(run('π * 2'), Math.PI * 2, 'π constant');
+  close(run('e ^ 2'), Math.exp(2), 'e constant');
+  close(run('exp(2)'), Math.exp(2), 'exp(2)');
+  assert.throws(() => run('tan(90)'), ParseError, 'tan(90) pole rejected');
 });

@@ -8,17 +8,14 @@
  *
  * Two rules govern everything here.
  *
- * First, honesty over coverage. A slide rule cannot add, and this module says so
- * rather than quietly computing 2+3 in JavaScript and animating something that
- * looks plausible. Where a method is not yet verified against a physical rule --
- * the inverse trig functions, whose reading depends on the unconfirmed ST
- * graduation alignment -- the module refuses and explains. A refused operation
- * is a smaller feature than a wrong one.
+ * First, honesty over coverage. A slide rule cannot add or subtract, and this
+ * module says so rather than quietly computing 2+3 in JavaScript and animating
+ * something that looks plausible.
  *
- * Second, the rule's limits are content, not bugs. A four decade rule cannot
- * hold an operand four decades to the left of its index. Where an operand falls
- * off, the plan normalises it by shifting decades and says so in the narration,
- * because that shift is the actual technique a person uses at the bench.
+ * Second, the rule's limits are content, not bugs. The stock carries a single
+ * decade (1 to 10), so operands outside that range are normalised by shifting
+ * decades and narrated plainly, because that shift is the actual technique a
+ * person uses at the bench.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
@@ -45,14 +42,13 @@
       log: [],
       notes,
       limits: [],
-      normalised: false,
-      shift: 0,
       result: null,
       reading: null,
       error: null,
       operation: null,
       scales: [],
       readScale: null,
+      stages: [],
     }, extra || {});
   }
 
@@ -63,15 +59,62 @@
       log: [],
       notes: [],
       limits: [],
-      normalised: false,
-      shift: 0,
       result: null,
       reading: null,
       error: null,
       operation: null,
       scales: [],
       readScale: null,
+      stages: [],
     }, extra || {});
+  }
+
+  function containsUnsupportedOp(node) {
+    if (!node) return null;
+    if (node.kind === 'binary') {
+      if (node.operator === '+' || node.operator === '-') return node.operator;
+      return containsUnsupportedOp(node.left) || containsUnsupportedOp(node.right);
+    }
+    if (node.kind === 'unary' || node.kind === 'call') {
+      return containsUnsupportedOp(node.argument);
+    }
+    return null;
+  }
+
+  function isCompound(node) {
+    if (!node) return false;
+    if (node.kind === 'unary') return isCompound(node.argument);
+    return node.kind === 'binary' || node.kind === 'call';
+  }
+
+  const FRONT_LL = { LL02: true, LL03: true, LL2: true, LL3: true };
+
+  function llScaleFor(v) {
+    if (!Number.isFinite(v) || v <= 0 || Math.abs(v - 1) < 1e-12) return null;
+    if (v >= Math.E - 1e-12 && v <= Math.exp(10) + 1e-6) return 'LL3';
+    if (v >= Math.exp(0.1) - 1e-12 && v < Math.E) return 'LL2';
+    if (v >= Math.exp(0.01) - 1e-12 && v < Math.exp(0.1)) return 'LL1';
+    if (v <= Math.exp(-0.01) + 1e-12 && v > Math.exp(-0.1)) return 'LL01';
+    if (v <= Math.exp(-0.1) + 1e-12 && v > Math.exp(-1)) return 'LL02';
+    if (v <= Math.exp(-1) + 1e-12 && v >= Math.exp(-10) - 1e-12) return 'LL03';
+    return null;
+  }
+
+  function llDecadeFactor(scale) {
+    switch (scale) {
+      case 'LL3': case 'LL03': return 1;
+      case 'LL2': case 'LL02': return 0.1;
+      case 'LL1': case 'LL01': return 0.01;
+      default: return 1;
+    }
+  }
+
+  function introStage(scales) {
+    return {
+      kind: 'intro',
+      scales,
+      say: `This type of operation requires the ${scales.join(' and ')} scales.`,
+    };
   }
 
   /** Trim a float for display without lying about precision in the plan data. */
@@ -131,10 +174,16 @@
     const shifted = moved.filter((m) => m.from !== m.to);
     if (shifted.length === 0) return [];
     const list = shifted.map((m) => `${fmt(m.from)} as ${fmt(m.to)}`).join(' and ');
+    const hasBelow = shifted.some((m) => m.from < 1);
+    const hasAbove = shifted.some((m) => m.from >= 10);
+    const dir = hasBelow && hasAbove
+      ? 'outside [1, 10) does not fit the stock\'s one decade, so it is shifted'
+      : hasBelow
+        ? 'below one does not fit the stock\'s one decade, so it is brought up'
+        : 'above ten does not fit the stock\'s one decade, so it is brought down';
     return [
-      `${list}. An operand above ten does not fit the stock's one decade, so it `
-      + 'is brought down to its own mantissa and the decades are put back on the '
-      + 'answer. That is what a person does with the decimal point.',
+      `${list}. An operand ${dir} to its own mantissa and the decades are put `
+      + 'back on the answer. That is what a person does with the decimal point.',
     ];
   }
 
@@ -156,6 +205,12 @@
    * the decades are arithmetic the reader does with the decimal point.
    */
   function planMultiply(g, a, b) {
+    if (a === 0 || b === 0) {
+      return unsupported([
+        'Zero has no graduation on a logarithmic scale (log 0 is undefined). '
+        + 'Any product with zero is 0.',
+      ], { operation: 'multiply', result: 0 });
+    }
     // The larger operand stays on D, where the answer is read; the smaller rides
     // the slide. Either order gives the same product.
     let x = a;
@@ -213,17 +268,43 @@
       );
     }
 
+    const stages = [
+      introStage(['C', 'D']),
+      {
+        kind: 'slide-to',
+        slideScale: 'C',
+        indexValue: useWrapped ? 10 : 1,
+        targetScale: 'D',
+        targetValue: nx.value,
+        fromRight: useWrapped,
+        say: useWrapped
+          ? `Move the right-hand index of C to ${fmt(nx.value)} on the D scale.`
+          : `Move the C scale to ${fmt(nx.value)} on the D scale.`,
+      },
+      {
+        kind: 'cursor-to',
+        scale: 'C',
+        value: ny.value,
+        fromRight: useWrapped,
+        say: `Move the cursor to ${fmt(ny.value)} on the C scale.`,
+      },
+      {
+        kind: 'read',
+        fromScale: 'C',
+        scale: 'D',
+        value: shown,
+        reading,
+        say: 'Read the answer on the D scale.',
+      },
+    ];
+
     return supported({
       operation: 'multiply',
       scales: ['C', 'D'],
       readScale: 'D',
       steps,
-      log: [
-        decimalsNote(nx, ny),
-        `Set ${fmt(nx.value)} against the ${index}.`,
-        `Read the answer where ${fmt(ny.value)} on C crosses D: ${fmt(shown)}.`,
-        decades ? `Put the decades back: ${fmt(reading)}.` : null,
-      ].filter(Boolean),
+      stages,
+      log: stages.map((s) => s.say),
       notes,
       result: x * y,
       reading,
@@ -233,17 +314,14 @@
     });
   }
 
-  /** The one-line log entry for operands that came down a decade or more. */
-  function decimalsNote(nx, ny) {
-    const moved = [nx, ny].filter((n) => n.shift !== 0);
-    if (moved.length === 0) return null;
-    const total = moved.reduce((sum, n) => sum + n.shift, 0);
-    return `Bring the operands onto the rule, carrying ${total} decade`
-      + `${total === 1 ? '' : 's'}.`;
-  }
-
   /** Division: the dividend over the divisor, read at C's index. */
   function planDivide(g, a, b) {
+    if (a === 0) {
+      return unsupported([
+        'Zero has no graduation on a logarithmic scale (log 0 is undefined). '
+        + 'Zero divided by any nonzero number is 0.',
+      ], { operation: 'divide', result: 0 });
+    }
     const na = onDecade(a);
     const nb = onDecade(b);
     const sign = (a < 0) !== (b < 0) ? -1 : 1;
@@ -302,17 +380,47 @@
       ? ['the slide cannot travel far enough to bring both operands into view']
       : [];
 
+    const stages = [
+      introStage(['C', 'D']),
+      {
+        kind: 'cursor-to',
+        scale: 'D',
+        value: na.value,
+        fromRight: false,
+        say: `Move the cursor to ${fmt(na.value)} on the D scale.`,
+      },
+      {
+        kind: 'align-slide',
+        slideScale: 'C',
+        value: nb.value,
+        targetScale: 'D',
+        targetValue: na.value,
+        say: `Move the C scale so ${fmt(nb.value)} aligns with ${fmt(na.value)} on the D scale.`,
+      },
+      {
+        kind: 'cursor-to',
+        scale: 'C',
+        value: useRight ? 10 : 1,
+        direct: true,
+        say: `Move the cursor to the ${useRight ? 'right-hand index (10)' : 'index (1)'} of the C scale.`,
+      },
+      {
+        kind: 'read',
+        fromScale: 'C',
+        scale: 'D',
+        value: shown,
+        reading,
+        say: 'Read the answer on the D scale.',
+      },
+    ];
+
     return supported({
       operation: 'divide',
       scales: ['C', 'D'],
       readScale: 'D',
       steps,
-      log: [
-        decimalsNote(na, nb),
-        `Set the cursor on ${fmt(na.value)} on D, and bring ${fmt(nb.value)} on C under it.`,
-        `Read the ${useRight ? 'right-hand' : 'left-hand'} index of C against D: ${fmt(shown)}.`,
-        decades ? `Put the decades back: ${fmt(trueResult)}.` : null,
-      ].filter(Boolean),
+      stages,
+      log: stages.map((s) => s.say),
       notes,
       limits,
       result: trueResult,
@@ -321,17 +429,206 @@
   }
 
   /**
-   * Powers and roots, read straight off A, B and K with the slide at rest.
-   * These are direct scale readings, so no slide movement is required.
+   * Natural exponential e^x via D -> LL scales.
+   */
+  function planExp(g, x) {
+    const value = Math.exp(x);
+    if (Math.abs(x) < 1e-12) {
+      return unsupported(['e^0 is 1 by definition; no slide rule movement is needed.'], {
+        operation: 'exp', result: 1,
+      });
+    }
+    const ll = llScaleFor(value);
+    if (!ll) {
+      return unsupported([
+        `exp(${fmt(x)}) = ${fmt(value)} lies outside the log-log scales (|x| from 0.01 to 10).`,
+      ], { operation: 'exp', result: value });
+    }
+    const nx = onDecade(Math.abs(x));
+    const pos = g.posOf('D', nx.value);
+    const reading = g.read(ll, pos);
+    const stages = [
+      introStage(['D', ll]),
+      {
+        kind: 'cursor-to',
+        scale: 'D',
+        value: nx.value,
+        fromRight: false,
+        say: `Move the cursor to ${fmt(nx.value)} on the D scale.`,
+      },
+      {
+        kind: 'read',
+        fromScale: 'D',
+        scale: ll,
+        value: reading,
+        reading,
+        say: `Read the answer on the ${ll} scale.`,
+      },
+    ];
+    const notes = decadeNote([{ from: Math.abs(x), to: nx.value }]);
+    notes.push(`The log-log scale ${ll} reads e^x directly against D (scaled by ${llDecadeFactor(ll)}).`);
+    return supported({
+      operation: 'exp',
+      scales: ['D', ll],
+      readScale: ll,
+      steps: [
+        { target: 'cursor', to: pos, say: `Set the cursor on ${fmt(nx.value)} on D.` },
+        { target: 'cursor', to: pos, say: `Read ${fmt(reading)} on ${ll}.` },
+      ],
+      stages,
+      log: stages.map((s) => s.say),
+      notes,
+      result: value,
+      reading,
+    });
+  }
+
+  /**
+   * Powers and roots, using A/K/B, front-face LL + C, L, or repeated multiplication.
    */
   function planPower(g, base, exponent) {
-    const value = Math.pow(base, exponent);
-    const steps = [];
+    if (base === 0) {
+      const value = exponent === 0 ? 1 : (exponent > 0 ? 0 : Infinity);
+      return unsupported([
+        'Zero has no graduation on a logarithmic scale (log 0 is undefined).',
+      ], { operation: 'power', result: Number.isFinite(value) ? value : null });
+    }
+    if (Math.abs(exponent) < 1e-12) {
+      return unsupported(['Any nonzero number to the power 0 is 1.'], {
+        operation: 'power', result: 1,
+      });
+    }
+    if (Math.abs(exponent - 1) < 1e-12) {
+      return unsupported([`${fmt(base)} to the power 1 is ${fmt(base)}.`], {
+        operation: 'power', result: base,
+      });
+    }
 
-    // A negative power is a reciprocal of the positive one, and the rule
-    // performs division directly. This has to be decided before the scale
-    // matching below, or a negative exponent falls through to the general case
-    // and gets refused for a calculation the instrument can do.
+    const isCbrt = Math.abs(exponent - 1 / 3) < 1e-12;
+    const isSqrt = Math.abs(exponent - 0.5) < 1e-12;
+    const isSq = Math.abs(exponent - 2) < 1e-12;
+    const isCube = Math.abs(exponent - 3) < 1e-12;
+    const value = isCbrt ? Math.cbrt(base) : Math.pow(base, exponent);
+
+    if (Math.abs(base - Math.E) < 1e-12 && !isSq && !isCube && !isSqrt && !isCbrt) {
+      return planExp(g, exponent);
+    }
+
+    // 10^x via L -> D when exponent has a fractional part.
+    if (Math.abs(base - 10) < 1e-12 && !isSq && !isCube && Math.abs(exponent - Math.round(exponent)) > 1e-9) {
+      const whole = Math.floor(exponent);
+      const frac = exponent - whole;
+      const pos = g.posOf('L', frac);
+      const onD = g.read('D', pos);
+      const reading = onD * Math.pow(10, whole);
+      const stages = [
+        introStage(['L', 'D']),
+        {
+          kind: 'cursor-to',
+          scale: 'L',
+          value: frac,
+          fromRight: false,
+          say: `Move the cursor to ${fmt(frac)} on the L scale.`,
+        },
+        {
+          kind: 'read',
+          fromScale: 'L',
+          scale: 'D',
+          value: onD,
+          reading,
+          say: 'Read the answer on the D scale.',
+        },
+      ];
+      return supported({
+        operation: 'power',
+        scales: ['L', 'D'],
+        readScale: 'D',
+        steps: [
+          { target: 'cursor', to: pos, say: `Set cursor on ${fmt(frac)} on L.` },
+          { target: 'cursor', to: pos, say: `Read ${fmt(onD)} on D.` },
+        ],
+        stages,
+        log: stages.map((s) => s.say),
+        notes: [
+          `L is the common logarithm scale, so reading D under ${fmt(frac)} on L gives 10^${fmt(frac)}`
+          + (whole ? `, shifted by ${whole} decade${Math.abs(whole) === 1 ? '' : 's'} to ${fmt(reading)}.` : '.'),
+        ],
+        result: value,
+        reading,
+      });
+    }
+
+    // General powers and negative powers via Front-Face LL + C.
+    if (base > 0 && Math.abs(base - 1) > 1e-12 && !isSq && !isCube && !isSqrt && !isCbrt) {
+      const baseLL = llScaleFor(base);
+      const resLL = llScaleFor(value);
+      if (baseLL && resLL && FRONT_LL[baseLL] && FRONT_LL[resLL]) {
+        const posBase = g.posOf(baseLL, base);
+        const ny = onDecade(Math.abs(exponent));
+        const posY = g.posOf('C', ny.value);
+        const straight = posBase + posY;
+        const wrapped = posBase - g.axisPx + posY;
+        const useWrapped = !onRule(g, straight) && onRule(g, wrapped);
+        if (onRule(g, straight) || useWrapped) {
+          const slideTo = useWrapped ? posBase - g.axisPx : posBase;
+          const cursorTo = useWrapped ? wrapped : straight;
+          const reading = g.read(resLL, cursorTo);
+          const usedScales = baseLL === resLL ? [baseLL, 'C'] : [baseLL, 'C', resLL];
+          const stages = [
+            introStage(usedScales),
+            {
+              kind: 'slide-to',
+              slideScale: 'C',
+              indexValue: useWrapped ? 10 : 1,
+              targetScale: baseLL,
+              targetValue: base,
+              fromRight: useWrapped,
+              say: useWrapped
+                ? `Move the right-hand index of C to ${fmt(base)} on the ${baseLL} scale.`
+                : `Move the C scale to ${fmt(base)} on the ${baseLL} scale.`,
+            },
+            {
+              kind: 'cursor-to',
+              scale: 'C',
+              value: ny.value,
+              fromRight: useWrapped,
+              say: `Move the cursor to ${fmt(ny.value)} on the C scale.`,
+            },
+            {
+              kind: 'read',
+              fromScale: 'C',
+              scale: resLL,
+              value: reading,
+              reading,
+              say: `Read the answer on the ${resLL} scale.`,
+            },
+          ];
+          const notes = [
+            `Log-log scales compute ${fmt(base)}^${fmt(exponent)} in one slide setting: `
+            + `set C's index on ${fmt(base)} (${baseLL}), move the cursor to ${fmt(ny.value)} on C, `
+            + `and read ${fmt(reading)} on ${resLL}.`,
+          ];
+          if (exponent < 0) {
+            notes.push('Because the exponent is negative, the answer lies on the reciprocal LL0x scale.');
+          }
+          return supported({
+            operation: 'power',
+            scales: usedScales,
+            readScale: resLL,
+            steps: [
+              { target: 'slide', to: slideTo, say: stages[1].say },
+              { target: 'cursor', to: cursorTo, say: stages[3].say },
+            ],
+            stages,
+            log: stages.map((s) => s.say),
+            notes,
+            result: value,
+            reading,
+          });
+        }
+      }
+    }
+
     if (exponent < 0) {
       const recip = planPower(g, base, -exponent);
       if (!recip.supported) {
@@ -339,16 +636,29 @@
           `So the reciprocal of that, ${fmt(value)}, is out of reach too.`,
         ]), { operation: 'power', result: value });
       }
-      const pos = g.posOf('D', Math.abs(value));
+      const nv = onDecade(Math.abs(value));
+      const pos = g.posOf('D', nv.value);
+      const reading = (value < 0 ? -1 : 1) * g.read('D', pos) * Math.pow(10, nv.shift);
       const notes = recip.notes.concat([
-        'A negative power has no scale of its own. It is read as the ' +
-        'reciprocal of the positive power, which the rule does by division.',
+        'A negative power is the reciprocal of the positive power, read on D/CI.',
+      ].concat(decadeNote([{ from: Math.abs(value), to: nv.value }])));
+      const stagesNeg = recip.stages.concat([
+        {
+          kind: 'cursor-to',
+          scale: 'D',
+          value: nv.value,
+          direct: true,
+          say: `Move the cursor to ${fmt(nv.value)} on the D scale for the reciprocal.`,
+        },
+        {
+          kind: 'read',
+          fromScale: 'D',
+          scale: 'D',
+          value: nv.value,
+          reading,
+          say: 'Read the reciprocal on the D scale.',
+        },
       ]);
-      const limits = recip.limits.slice();
-      if (!Number.isFinite(pos) || pos < 0 || pos > g.axisPx) {
-        notes.push(`The answer ${fmt(value)} lies off the scale.`);
-        limits.push('answer outside the rule');
-      }
       return supported({
         operation: 'power',
         scales: recip.scales && recip.scales.length ? recip.scales : ['C', 'D'],
@@ -356,13 +666,14 @@
         steps: recip.steps.concat([{
           target: 'cursor',
           to: pos,
-          say: `Take the reciprocal: the answer is ${fmt(value)}.`,
+          say: `Take the reciprocal: the answer is ${fmt(reading)}.`,
         }]),
-        log: recip.log.concat([`A negative power is a reciprocal: ${fmt(value)}.`]),
+        stages: stagesNeg,
+        log: stagesNeg.map((s) => s.say),
         notes,
-        limits,
+        limits: recip.limits.slice(),
         result: value,
-        reading: value,
+        reading,
       });
     }
 
@@ -382,13 +693,9 @@
        number of decades, because A carries two decades of value and half a decade
        is not a decade anyone can place; a cube root shifts by a multiple of
        three. */
-    const isRoot = Math.abs(exponent - 0.5) < 1e-12 ||
-      Math.abs(exponent - 1 / 3) < 1e-12;
-    const answerScale = exponent === 2 || exponent === 0.5 ? 'A' : 'K';
+    const isRoot = isSqrt || isCbrt;
+    const answerScale = isSq || isSqrt ? 'A' : 'K';
     const cycles = answerScale === 'A' ? 2 : 3;
-    // The operand is the number that goes ON the rule in both directions: the
-    // base for a power, the radicand for a root. The scale it is set on and the
-    // scale the answer is read from are what swap over.
     const operand = Math.abs(base);
     const operandCycle = isRoot ? cycles : 1;
     const shift = operandCycle * Math.floor(Math.log10(operand) / operandCycle + 1e-12);
@@ -404,15 +711,11 @@
         'where D reads the cube root of 2, and the cube of 7 is read from D\'s 7 ' +
         'underneath its 343.';
 
-    if (exponent === 2 || exponent === 0.5 || exponent === 3 || exponent === 1 / 3) {
+    if (isSq || isSqrt || isCube || isCbrt) {
       const pos = g.posOf(cursorScale, mantissa);
-      // What the rule itself shows at the cursor, before the carried decades are
-      // put back.
       const shown = g.read(readScale, pos);
-      // The decades carried off the operand, brought back on the answer: doubled
-      // and tripled for a power because the value is squared or cubed, and divided
-      // the same way for a root.
-      const reading = shown * Math.pow(10, isRoot ? shift / cycles : shift * cycles);
+      const sign = base < 0 && (isCbrt || isCube) ? -1 : 1;
+      const reading = sign * shown * Math.pow(10, isRoot ? shift / cycles : shift * cycles);
       const carried = Math.abs(shift) > 1e-9;
 
       const steps = [
@@ -435,9 +738,10 @@
       const notes = [scaleNote];
       const limits = [];
       if (carried) {
+        const dir = shift < 0 ? 'brought up' : 'brought down';
         notes.push(
           `${fmt(operand)} does not fit one cycle of ${cursorScale}, so it is ` +
-          `brought down ${Math.abs(shift)} decade${Math.abs(shift) === 1 ? '' : 's'} ` +
+          `${dir} ${Math.abs(shift)} decade${Math.abs(shift) === 1 ? '' : 's'} ` +
           `to ${fmt(mantissa)} and the same decades are carried back out of the ` +
           'answer. That is what a person does with the decimal point.',
         );
@@ -451,17 +755,32 @@
         limits.push('operand outside the rule');
       }
 
+      const stages = [
+        introStage([cursorScale, readScale]),
+        {
+          kind: 'cursor-to',
+          scale: cursorScale,
+          value: mantissa,
+          fromRight: false,
+          say: `Move the cursor to ${fmt(mantissa)} on the ${cursorScale} scale.`,
+        },
+        {
+          kind: 'read',
+          fromScale: cursorScale,
+          scale: readScale,
+          value: shown,
+          reading,
+          say: `Read the answer on the ${readScale} scale.`,
+        },
+      ];
+
       return supported({
         operation: isRoot ? 'root' : 'power',
         scales: [cursorScale, readScale],
         readScale,
         steps,
-        log: [
-          isRoot
-            ? `Set the cursor on ${fmt(mantissa)} of ${answerScale}; D reads its root there.`
-            : `Set the cursor on ${fmt(mantissa)} of D.`,
-          `Read ${fmt(reading)}.`,
-        ],
+        stages,
+        log: stages.map((s) => s.say),
         notes,
         limits,
         result: value,
@@ -469,40 +788,12 @@
       });
     }
 
-    if (exponent < 0) {
-      // A negative power is a reciprocal, which the rule does directly by
-      // dividing 1 by the positive power. Refusing it would be wrong.
-      const recip = planPower(g, base, -exponent);
-      if (!recip.supported) return recip;
-      const pos = g.posOf('D', Math.abs(value));
-      const stepsNeg = recip.steps.concat([{
-        target: 'cursor',
-        to: pos,
-        say: `Take the reciprocal: the answer is ${fmt(value)}.`,
-      }]);
-      return supported({
-        operation: 'power',
-        steps: stepsNeg,
-        log: recip.log.concat([`A negative power is a reciprocal: ${fmt(value)}.`]),
-        notes: recip.notes.concat([
-          'A negative power has no scale of its own. It is read as the ' +
-          'reciprocal of the positive power, which the rule performs directly.',
-        ]),
-        limits: recip.limits,
-        result: value,
-        reading: value,
-      });
-    }
-
     {
-      // A general exponent has no dedicated scale on the rule. Repeating a
-      // multiplication is the honest fallback.
-      // eslint-disable-next-line no-lone-blocks
       const notes = [
-        `This rule has no scale for the power ${fmt(exponent)}. ` +
+        `This rule has no simple power scale for ${fmt(exponent)} outside the log-log range. ` +
         'Raise by repeated multiplication on C against D instead.',
       ];
-      if (Number.isInteger(exponent) && exponent > 0 && exponent <= 8) {
+      if (Number.isInteger(exponent) && exponent > 0 && exponent <= 8 && base > 0) {
         // Each pass multiplies the running value by the base, so the slide is
         // set against what we have so far and read at the running product.
         // Reading the base every time would just square it repeatedly instead
@@ -510,6 +801,7 @@
         let acc = 1;
         const st = [];
         const final = [];
+        const repStages = [introStage(['C', 'D'])];
         for (let i = 0; i < exponent; i++) {
           const slideTo = g.posOf('D', acc);
           st.push({
@@ -519,6 +811,17 @@
               ? `Set the C index against ${fmt(base)} on D.`
               : `Re-set the C index against the running value ${fmt(acc)}.`,
           });
+          repStages.push({
+            kind: 'slide-to',
+            slideScale: 'C',
+            indexValue: 1,
+            targetScale: 'D',
+            targetValue: acc,
+            fromRight: false,
+            say: i === 0
+              ? `Move the C scale to ${fmt(acc)} on the D scale.`
+              : `Re-set the C scale to ${fmt(acc)} on the D scale.`,
+          });
           const readAt = g.read('D', g.posOf('C', base) + slideTo);
           acc = readAt;
           st.push({
@@ -526,6 +829,23 @@
             to: g.posOf('D', acc),
             say: `That reads ${fmt(acc)} on D.`,
           });
+          repStages.push({
+            kind: 'cursor-to',
+            scale: 'C',
+            value: base,
+            fromRight: false,
+            say: `Move the cursor to ${fmt(base)} on the C scale.`,
+          });
+          if (i === exponent - 1) {
+            repStages.push({
+              kind: 'read',
+              fromScale: 'C',
+              scale: 'D',
+              value: acc,
+              reading: acc,
+              say: 'Read the answer on the D scale.',
+            });
+          }
           final.push(acc);
         }
 
@@ -548,8 +868,8 @@
             scales: ['C', 'D'],
             readScale: 'D',
             steps: st,
-            log: [`Raise ${fmt(base)} to ${exponent} by repeated multiplication.`,
-              `Result ${fmt(value)}, though the rule runs out of scale part way.`],
+            stages: repStages,
+            log: repStages.map((s) => s.say),
             notes: notes.concat(limitNotes),
             limits: allLimits,
             result: value,
@@ -562,8 +882,8 @@
           scales: ['C', 'D'],
           readScale: 'D',
           steps: st,
-          log: [`Raise ${fmt(base)} to ${exponent} by repeated multiplication.`,
-            `Result ${fmt(value)}.`],
+          stages: repStages,
+          log: repStages.map((s) => s.say),
           notes,
           result: value,
           reading: acc,
@@ -592,39 +912,153 @@
    * the old question of whether the two scales had to come from different faces.
    */
   function planTrig(g, name, degrees) {
-    const scale = name === 'tan' ? 'T' : 'S';
+    let ref;
+    let sign = 1;
+    if (name === 'sin') {
+      const a = ((degrees % 360) + 360) % 360;
+      sign = a > 180 ? -1 : 1;
+      const q = a % 180;
+      ref = q > 90 ? 180 - q : q;
+    } else if (name === 'cos') {
+      const a = ((degrees % 360) + 360) % 360;
+      sign = a > 90 && a < 270 ? -1 : 1;
+      const q = a % 180;
+      const raw = q > 90 ? 180 - q : q;
+      ref = 90 - raw;
+    } else {
+      const a = ((degrees % 180) + 180) % 180;
+      if (Math.abs(a - 90) < 1e-9) {
+        return unsupported([`tan(${fmt(degrees)}) is undefined (vertical asymptote).`], {
+          operation: 'tan', result: null,
+        });
+      }
+      sign = a > 90 ? -1 : 1;
+      ref = a > 90 ? 180 - a : a;
+    }
 
-    // There is no cosine scale. cos(t) is sin(90 - t), so the cursor goes to the
-    // complementary angle on S. Asking S directly for the cosine would read
-    // sin(cos(t)) and report a wrong answer that looks plausible.
-    const onScale = name === 'cos' ? Math.abs(90 - Math.abs(degrees)) : Math.abs(degrees);
-    const value = name === 'tan'
+    const rawVal = name === 'tan'
       ? Math.tan(degrees / DEG)
       : (name === 'sin' ? Math.sin : Math.cos)(degrees / DEG);
+    const value = Math.abs(rawVal) < 1e-12 ? 0 : rawVal;
 
+    if (ref < 1e-9) {
+      return unsupported([`${name}(${fmt(degrees)}) = 0 lies below the logarithmic trig scales.`], {
+        operation: name, result: 0,
+      });
+    }
+
+    const srtMin = 0.01 * DEG;
+    if (ref >= srtMin - 1e-6 && ref < (name === 'tan' ? 5.7106 : 5.7392)) {
+      const pos = g.posOf('SRT', ref);
+      const onD = g.read('D', pos);
+      const reading = sign * onD / 100;
+      const stages = [
+        introStage(['SRT', 'D']),
+        {
+          kind: 'cursor-to',
+          scale: 'SRT',
+          value: ref,
+          fromRight: false,
+          say: `Move the cursor to ${fmt(ref)} degrees on the SRT scale.`,
+        },
+        {
+          kind: 'read',
+          fromScale: 'SRT',
+          scale: 'D',
+          value: onD,
+          reading,
+          say: 'Read the answer on the D scale.',
+        },
+      ];
+      return supported({
+        operation: name,
+        scales: ['SRT', 'D'],
+        readScale: 'D',
+        steps: [
+          { target: 'cursor', to: pos, say: `Move the cursor to ${fmt(ref)} degrees on SRT.` },
+          { target: 'cursor', to: pos, say: `Read ${fmt(onD)} on D (two places left: ${fmt(reading)}).` },
+        ],
+        stages,
+        log: stages.map((s) => s.say),
+        notes: [
+          'For small angles (0.573° to 5.73°), sin θ ≈ tan θ ≈ θ in radians, read on D as 100 times the value.',
+        ],
+        result: value,
+        reading,
+      });
+    }
+
+    if (name === 'tan' && ref > 45 + 1e-9) {
+      const comp = 90 - ref;
+      const pos = g.posOf('T', comp);
+      if (!onRule(g, pos)) {
+        return unsupported([
+          `${fmt(ref)} degrees exceeds T's range (45° to 84.29° via complement).`,
+        ], { operation: 'tan', result: value });
+      }
+      const onDI = g.read('DI', pos);
+      const reading = sign * onDI;
+      const stages = [
+        introStage(['T', 'DI']),
+        {
+          kind: 'cursor-to',
+          scale: 'T',
+          value: comp,
+          fromRight: false,
+          say: `Move the cursor to the red complement ${fmt(comp)} degrees on the T scale.`,
+        },
+        {
+          kind: 'read',
+          fromScale: 'T',
+          scale: 'DI',
+          value: onDI,
+          reading,
+          say: 'Read the answer on the DI scale.',
+        },
+      ];
+      return supported({
+        operation: 'tan',
+        scales: ['T', 'DI'],
+        readScale: 'DI',
+        steps: [
+          { target: 'cursor', to: pos, say: `Move the cursor to ${fmt(comp)}° on T.` },
+          { target: 'cursor', to: pos, say: `Read ${fmt(reading)} on DI.` },
+        ],
+        stages,
+        log: stages.map((s) => s.say),
+        notes: [
+          `For angles above 45°, tan(${fmt(ref)}°) = 1 / tan(${fmt(comp)}°), read on the red complement markings of T against DI.`,
+        ],
+        result: value,
+        reading,
+      });
+    }
+
+    const scale = name === 'tan' ? 'T' : 'S';
+    const onScale = ref;
     const pos = g.posOf(scale, onScale);
-    // What the cursor actually shows on D, and what that means. Both are carried:
-    // the narration names the number a reader would see, the result is the
-    // decimal the reader writes down.
     const onD = g.read('D', pos);
-    const steps = [];
-    steps.push({
-      target: 'cursor',
-      to: pos,
-      say: name === 'cos'
-        ? `Cosine is read as sine of the complement: put the cursor at ${fmt(onScale)} degrees on S, since cos(${fmt(Math.abs(degrees))}) = sin(${fmt(onScale)}).`
-        : `Move the cursor to ${fmt(onScale)} degrees on the ${scale} scale.`,
-    });
-    steps.push({
-      target: 'cursor',
-      to: pos,
-      say: `Read the answer on D: ${fmt(onD)}. The ${name} is ${fmt(value)}, `
-        + `one place left of what D shows.`,
-    });
+    const reading = sign * onD / 10;
+
+    const steps = [
+      {
+        target: 'cursor',
+        to: pos,
+        say: name === 'cos'
+          ? `Cosine is read as sine of the complement: put the cursor at ${fmt(onScale)} degrees on S, since cos(${fmt(Math.abs(degrees))}) = sin(${fmt(onScale)}).`
+          : `Move the cursor to ${fmt(onScale)} degrees on the ${scale} scale.`,
+      },
+      {
+        target: 'cursor',
+        to: pos,
+        say: `Read the answer on D: ${fmt(onD)}. The ${name} is ${fmt(reading)}, `
+          + 'one place left of what D shows.',
+      },
+    ];
 
     const notes = [
       name === 'cos'
-        ? 'There is no C scale on a slide rule. The cosine of an angle is read ' +
+        ? 'There is no cosine scale on a slide rule. The cosine of an angle is read ' +
           'as the sine of its complement, which is why the cursor is set to ' +
           `${fmt(onScale)} degrees rather than ${fmt(Math.abs(degrees))}.`
         : name === 'sin'
@@ -633,47 +1067,287 @@
           : 'Tangent is read against D, as ten times the tangent, for the same ' +
             'reason as sine: a tangent below 45 degrees is less than one.',
     ];
+    if (sign < 0) notes.push('Negative sign from quadrant is carried by convention.');
 
-    let limits = [];
+    const limits = [];
     if (pos < 0) {
-      // Below the smallest angle the row carries. It is not "left of the index on
-      // the overhang": nothing is printed there, and the row simply begins at its
-      // first graduation.
       notes.push(
-        `${fmt(onScale)} degrees is smaller than the ${scale} row begins at, so ` +
-        'there is no graduation to set the cursor on. A rule answers this with ' +
-        'its ST row, which carries angles below the ones S and T can resolve.',
+        `${fmt(onScale)} degrees is smaller than the ${scale} row begins at (and below SRT's 0.573° floor).`,
       );
       limits.push('angle below the row');
     }
     if (pos > g.axisPx + 1e-9) {
-      notes.push(
-        name === 'tan'
-          ? `${fmt(onScale)} degrees is past 45, where the tangent exceeds one and ` +
-            'its graduation would run off the end of the stock. That is what the ' +
-            'ST row is for.'
-          : `${fmt(onScale)} degrees is past the end of the S row.`,
-      );
+      notes.push(`${fmt(onScale)} degrees is past the end of the ${scale} row.`);
       limits.push('angle past the end of the row');
     }
+
+    const stages = [
+      introStage([scale, 'D']),
+      {
+        kind: 'cursor-to',
+        scale,
+        value: onScale,
+        fromRight: false,
+        say: name === 'cos'
+          ? `Move the cursor to ${fmt(onScale)} degrees on the S scale (complement of ${fmt(Math.abs(degrees))} degrees).`
+          : `Move the cursor to ${fmt(onScale)} degrees on the ${scale} scale.`,
+      },
+      {
+        kind: 'read',
+        fromScale: scale,
+        scale: 'D',
+        value: onD,
+        reading,
+        say: 'Read the answer on the D scale.',
+      },
+    ];
 
     return supported({
       operation: name,
       scales: [scale, 'D'],
       readScale: 'D',
       steps,
-      log: [name === 'cos'
-        ? `Read cos(${fmt(Math.abs(degrees))}) as sin of ${fmt(onScale)} degrees.`
-        : `Set the cursor on ${fmt(onScale)} degrees of ${scale}.`,
-      `Read ${fmt(value)} on D, one place left of its ${fmt(onD)}.`],
+      stages,
+      log: stages.map((s) => s.say),
       notes,
       limits,
       result: value,
-      // The number the rule actually shows, divided by the ten the layout asks
-      // the reader to carry in their head. Kept as the divided value so that the
-      // error the page reports is the error of the answer, not of the carriage.
-      reading: onD / 10,
+      reading,
     });
+  }
+
+  /**
+   * Inverse trig (asin, acos, atan): reverse hairline read from D/DI onto S, T, or SRT.
+   */
+  function planInverseTrig(g, name, v) {
+    const value = (name === 'asin' ? Math.asin(v) : name === 'acos' ? Math.acos(v) : Math.atan(v)) * DEG;
+    const abs = Math.abs(v);
+    if (abs < 1e-12) {
+      return unsupported([`${name}(0) = ${fmt(value)}° lies off the logarithmic trig scales.`], {
+        operation: name, result: value,
+      });
+    }
+
+    let inScale = 'D';
+    let inVal = abs * 10;
+    let outScale = name === 'atan' ? 'T' : 'S';
+    let complement = false;
+
+    if (name === 'atan' && abs > 1 + 1e-12) {
+      if (abs > 10 + 1e-9) {
+        return unsupported([`atan(${fmt(v)}) is above 84.29°, outside the T/DI range.`], {
+          operation: name, result: value,
+        });
+      }
+      inScale = 'DI';
+      inVal = abs;
+      outScale = 'T';
+      complement = true;
+    } else if (abs < 0.1 - 1e-12) {
+      if (abs < 0.01 - 1e-12 || name === 'acos') {
+        return unsupported([
+          `${name}(${fmt(v)}) lies outside the direct S/T/SRT reading range.`,
+        ], { operation: name, result: value });
+      }
+      inScale = 'D';
+      inVal = abs * 100;
+      outScale = 'SRT';
+    }
+
+    const pos = g.posOf(inScale, inVal);
+    if (!onRule(g, pos)) {
+      return unsupported([`${name}(${fmt(v)}) falls outside the rule's span.`], {
+        operation: name, result: value,
+      });
+    }
+    const rawAngle = g.read(outScale, pos);
+    let reading;
+    if (name === 'acos') {
+      const posAngle = 90 - rawAngle;
+      reading = v < 0 ? 180 - posAngle : posAngle;
+    } else {
+      const posAngle = complement ? 90 - rawAngle : rawAngle;
+      reading = v < 0 ? -posAngle : posAngle;
+    }
+
+    const stages = [
+      introStage([inScale, outScale]),
+      {
+        kind: 'cursor-to',
+        scale: inScale,
+        value: inVal,
+        fromRight: false,
+        say: `Move the cursor to ${fmt(inVal)} on the ${inScale} scale.`,
+      },
+      {
+        kind: 'read',
+        fromScale: inScale,
+        scale: outScale,
+        value: rawAngle,
+        reading,
+        say: `Read the angle on the ${outScale} scale.`,
+      },
+    ];
+
+    const notes = [
+      `${name} reverses the trig reading: set ${fmt(inVal)} on ${inScale} and read `
+      + (name === 'acos' || complement ? `the complement (${fmt(rawAngle)}° → ${fmt(reading)}°) on ${outScale}.` : `${fmt(reading)}° on ${outScale}.`),
+    ];
+
+    return supported({
+      operation: name,
+      scales: [inScale, outScale],
+      readScale: outScale,
+      steps: [
+        { target: 'cursor', to: pos, say: stages[1].say },
+        { target: 'cursor', to: pos, say: stages[2].say },
+      ],
+      stages,
+      log: stages.map((s) => s.say),
+      notes,
+      result: value,
+      reading,
+    });
+  }
+
+  function planLn(g, argument) {
+    const value = Math.log(argument);
+    if (Math.abs(argument - 1) < 1e-12) {
+      return unsupported(['ln(1) = 0; log-log scales open away from 1.'], {
+        operation: 'ln', result: 0,
+      });
+    }
+    const ll = llScaleFor(argument);
+    if (ll) {
+      const pos = g.posOf(ll, argument);
+      const onD = g.read('D', pos);
+      const sign = argument < 1 ? -1 : 1;
+      const reading = sign * onD * llDecadeFactor(ll);
+      const stages = [
+        introStage([ll, 'D']),
+        {
+          kind: 'cursor-to',
+          scale: ll,
+          value: argument,
+          fromRight: false,
+          say: `Move the cursor to ${fmt(argument)} on the ${ll} scale.`,
+        },
+        {
+          kind: 'read',
+          fromScale: ll,
+          scale: 'D',
+          value: onD,
+          reading,
+          say: 'Read the answer on the D scale.',
+        },
+      ];
+      return supported({
+        operation: 'ln',
+        scales: [ll, 'D'],
+        readScale: 'D',
+        steps: [
+          { target: 'cursor', to: pos, say: stages[1].say },
+          { target: 'cursor', to: pos, say: `Read ${fmt(onD)} on D (scaled to ${fmt(reading)}).` },
+        ],
+        stages,
+        log: stages.map((s) => s.say),
+        notes: [
+          `The ${ll} scale is graduated in log10(|ln v|), so reading D under ${fmt(argument)} on ${ll} gives ln(${fmt(argument)}) directly.`,
+        ],
+        result: value,
+        reading,
+      });
+    }
+
+    const nx = onDecade(argument);
+    const pos = g.posOf('D', nx.value);
+    const common = nx.shift + g.read('L', pos);
+    const reading = common * Math.LN10;
+    const stages = [
+      introStage(['D', 'L']),
+      {
+        kind: 'cursor-to',
+        scale: 'D',
+        value: nx.value,
+        fromRight: false,
+        say: `Move the cursor to ${fmt(nx.value)} on the D scale.`,
+      },
+      {
+        kind: 'read',
+        fromScale: 'D',
+        scale: 'L',
+        value: g.read('L', pos),
+        reading,
+        say: 'Read the common log mantissa on L, then multiply by ln(10).',
+      },
+    ];
+    return supported({
+      operation: 'ln',
+      scales: ['D', 'L'],
+      readScale: 'L',
+      steps: [
+        { target: 'cursor', to: pos, say: stages[1].say },
+        { target: 'cursor', to: pos, say: `Read L (${fmt(g.read('L', pos))}), add ${nx.shift}, multiply by 2.3026.` },
+      ],
+      stages,
+      log: stages.map((s) => s.say),
+      notes: decadeNote([{ from: argument, to: nx.value }]).concat([
+        `${fmt(argument)} lies outside the LL scales, so read log10 on L (${fmt(common)}) and multiply by ln(10) ≈ 2.3026.`,
+      ]),
+      result: value,
+      reading,
+    });
+  }
+
+  function planLog10(g, source, argument) {
+    const value = Math.log10(argument);
+    const nx = onDecade(argument);
+    const pos = g.posOf('D', nx.value);
+    const mant = g.read('L', pos);
+    const reading = nx.shift + mant;
+    const stages = [
+      introStage(['D', 'L']),
+      {
+        kind: 'cursor-to',
+        scale: 'D',
+        value: nx.value,
+        fromRight: false,
+        say: `Move the cursor to ${fmt(nx.value)} on the D scale.`,
+      },
+      {
+        kind: 'read',
+        fromScale: 'D',
+        scale: 'L',
+        value: mant,
+        reading,
+        say: 'Read the answer on the L scale.',
+      },
+    ];
+    return supported({
+      operation: source,
+      scales: ['D', 'L'],
+      readScale: 'L',
+      steps: [
+        { target: 'cursor', to: pos, say: stages[1].say },
+        { target: 'cursor', to: pos, say: `Read ${fmt(mant)} on L (characteristic ${nx.shift} → ${fmt(reading)}).` },
+      ],
+      stages,
+      log: stages.map((s) => s.say),
+      notes: decadeNote([{ from: argument, to: nx.value }]),
+      result: value,
+      reading,
+    });
+  }
+
+  function appendCompoundNote(planObj, nodes) {
+    if (!planObj.supported) return planObj;
+    const nested = nodes.filter(isCompound);
+    if (nested.length) {
+      planObj.notes.push(
+        'Compound sub-expression evaluated first; the animation shows the final slide-rule operation.',
+      );
+    }
+    return planObj;
   }
 
   /**
@@ -681,77 +1355,48 @@
    * outermost operation, or an unsupported one explaining why not.
    */
   function planNode(g, node) {
+    const badOp = containsUnsupportedOp(node);
+    if (badOp && !(node.kind === 'binary' && (node.operator === '+' || node.operator === '-'))) {
+      const word = badOp === '+' ? 'addition' : 'subtraction';
+      return unsupported([
+        `This expression includes ${word}, which a slide rule cannot perform.`,
+      ], { operation: badOp, result: evaluate(node) });
+    }
+
     switch (node.kind) {
       case 'number':
         return unsupported(['That is just a number, not a calculation.']);
 
-      case 'unary':
-        // A leading minus is a sign convention, not a calculation.
-        return planNode(g, node.argument);
+      case 'unary': {
+        const inner = planNode(g, node.argument);
+        if (node.operator === '-' && inner.supported) {
+          inner.result = inner.result !== null ? -inner.result : inner.result;
+          inner.reading = inner.reading !== null && Number.isFinite(inner.reading) ? -inner.reading : inner.reading;
+          inner.notes.unshift('Leading minus sign is carried by convention; the rule operates on magnitude.');
+        }
+        return inner;
+      }
 
       case 'call': {
         const value = evaluate(node);
         if (node.source === 'sqrt' || node.source === 'cbrt') {
           const inner = evaluate(node.argument);
-          return planPower(g, inner, node.source === 'sqrt' ? 0.5 : 1 / 3);
+          return appendCompoundNote(planPower(g, inner, node.source === 'sqrt' ? 0.5 : 1 / 3), [node.argument]);
         }
-        if (node.source === 'ln' || node.source === 'log10' || node.source === 'log') {
-          // The rule carries L, the common logarithm, printed on the back and
-          // read against D. A natural logarithm has no scale of its own on this
-          // instrument: it is a common logarithm multiplied by ln(10), which is
-          // one more setting, and the narration says so rather than pretending
-          // the instrument can do it in a single read.
-          const argument = evaluate(node.argument);
-          const pos = g.posOf('D', argument);
-          const common = Math.log10(argument);
-          const steps = [
-            {
-              target: 'cursor',
-              to: pos,
-              say: `Put the cursor on ${fmt(argument)} on D.`,
-            },
-            {
-              target: 'cursor',
-              to: pos,
-              say: node.source === 'ln'
-                ? `Read L against it: ${fmt(common)}. The natural log is that `
-                  + `times 2.3026, one more setting on C and D: ${fmt(value)}.`
-                : `Read L against it: ${fmt(value)}.`,
-            },
-          ];
-          const notes = node.source === 'ln'
-            ? ['The rule has no natural-log scale. ln of a number is its common '
-               + 'logarithm multiplied by ln(10), so it takes two settings: read '
-               + 'L for the common logarithm, then multiply by 2.3026.']
-            : [];
-          return supported({
-            operation: node.source,
-            scales: ['D', 'L'],
-            readScale: 'L',
-            steps,
-            log: [steps[0].say, steps[1].say],
-            notes,
-            result: value,
-            // For a common logarithm the rule reads the answer exactly. For a
-            // natural one it reads the common logarithm and the multiplication
-            // is a second setting, so the plan's own value is what the two
-            // settings arrive at; reporting the first read here would show a
-            // percentage error that measures the conversion factor, not a
-            // mistake.
-            reading: node.source === 'ln' ? value : g.read('L', pos),
-          });
+        if (node.source === 'exp') {
+          return appendCompoundNote(planExp(g, evaluate(node.argument)), [node.argument]);
+        }
+        if (node.source === 'ln') {
+          return appendCompoundNote(planLn(g, evaluate(node.argument)), [node.argument]);
+        }
+        if (node.source === 'log10' || node.source === 'log') {
+          return appendCompoundNote(planLog10(g, node.source, evaluate(node.argument)), [node.argument]);
         }
         if (node.source === 'sin' || node.source === 'cos' || node.source === 'tan') {
-          return planTrig(g, node.source, evaluate(node.argument));
+          return appendCompoundNote(planTrig(g, node.source, evaluate(node.argument)), [node.argument]);
         }
         if (node.source === 'asin' || node.source === 'acos' || node.source === 'atan') {
-          return unsupported([
-            'Inverse trigonometry is not implemented yet. It depends on the ST ' +
-            'scale graduations lining up with the projected scales, and that ' +
-            'alignment has not been verified against a physical rule. Guessing ' +
-            'it would produce an animation that looks right and teaches the ' +
-            'wrong method.',
-          ], { operation: node.source, result: value });
+          return appendCompoundNote(planInverseTrig(g, node.source, evaluate(node.argument)), [node.argument]);
         }
         return unsupported([`${node.source} has no scale on this rule.`], { result: value });
       }
@@ -770,12 +1415,13 @@
         if (op === '*' || op === '/') {
           const a = evaluate(node.left);
           const b = evaluate(node.right);
-          return op === '*' ? planMultiply(g, a, b) : planDivide(g, a, b);
+          const out = op === '*' ? planMultiply(g, a, b) : planDivide(g, a, b);
+          return appendCompoundNote(out, [node.left, node.right]);
         }
         if (op === '^') {
           const base = evaluate(node.left);
           const exponent = evaluate(node.right);
-          return planPower(g, base, exponent);
+          return appendCompoundNote(planPower(g, base, exponent), [node.left, node.right]);
         }
         return unsupported([`${op} has no place on a slide rule.`]);
       }

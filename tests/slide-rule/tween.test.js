@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { createTween, createTimeline, easeInOut, positionAt } = require('../../docs/slide-rule/tween.js');
+const { createTween, createTimeline, createBeatTimeline, easeInOut, positionAt } = require('../../docs/slide-rule/tween.js');
 
 const close = (actual, expected, what) =>
   assert.ok(Math.abs(actual - expected) < 1e-9,
@@ -266,4 +266,67 @@ test('zero-duration reduced-motion timeline completes instantly', () => {
   assert.equal(tl.totalWallMs, 0);
   assert.equal(tl.motionTotalMs, 0);
   assert.equal(tl.revealedAt(0), 3);
+});
+
+/* ----------------------------------------------------------- beat timeline */
+
+test('createBeatTimeline computes stepTimes, pauses, and wallForMotion round-trip', () => {
+  const beats = [
+    { major: 0, minor: false, kind: 'scales', durationMs: 1200, slide: 0, cursor: 0, focusX: 0, focusY: 100, focusOn: false, zoomMode: 'overview', introScales: ['C', 'D'], answerScale: null, marks: [], label: 'Intro' },
+    { major: 1, minor: true, kind: 'mark', durationMs: 800, slide: 0, cursor: 0, focusX: 0, focusY: 90, focusOn: true, zoomMode: 'close', introScales: [], answerScale: null, marks: [{ rowName: 'C', x: 0, printed: true }], label: 'C 1' },
+    { major: 1, minor: false, kind: 'move', durationMs: 900, slide: 400, cursor: 0, focusX: 400, focusY: 100, focusOn: true, zoomMode: 'close', introScales: [], answerScale: null, marks: [{ rowName: 'D', x: 400, printed: false }], label: 'D 3.7' },
+  ];
+  const bt = createBeatTimeline(beats, { pauseMs: 500 });
+  assert.equal(bt.totalSteps, 3);
+  assert.deepEqual(bt.stepTimes, [0, 1200, 2000, 2900]);
+  assert.equal(bt.motionTotalMs, 2900);
+  // 2 interior ticks * 500ms = 1000ms pause
+  assert.equal(bt.totalWallMs, 3900);
+  assert.equal(bt.isPausedAt(1400), true);
+  assert.equal(bt.isPausedAt(2700), true);
+  assert.equal(bt.isPausedAt(3900), false);
+
+  for (const tick of bt.ticks) {
+    const w = bt.wallForMotion(tick.motionMs);
+    close(bt.motionAt(w), tick.motionMs, `beat tick ${tick.index}`);
+  }
+});
+
+test('createBeatTimeline stateAt interpolates smoothly and avoids focus fly-in', () => {
+  const beats = [
+    { major: 0, minor: false, kind: 'scales', durationMs: 1000, slide: 0, cursor: 0, focusX: 0, focusY: 100, focusOn: false, zoomMode: 'overview', introScales: ['C', 'D'], answerScale: null, marks: [], label: 'Intro' },
+    { major: 1, minor: false, kind: 'move', durationMs: 1000, slide: 400, cursor: 200, focusX: 600, focusY: 80, focusOn: true, zoomMode: 'close', introScales: [], answerScale: null, marks: [{ rowName: 'D', x: 400, printed: false }], label: 'Move' },
+  ];
+  const bt = createBeatTimeline(beats, { pauseMs: 500 });
+
+  const s0 = bt.stateAt(0);
+  assert.equal(s0.focusOn, false);
+  assert.equal(s0.zoomBlend, 0);
+
+  // Mid-beat 1: focusOn turns on from false, so focusX/focusY jump to target instead of flying in from (0, 100).
+  const mid = bt.stateAt(1500);
+  close(mid.slide, 200, 'mid slide');
+  close(mid.cursor, 100, 'mid cursor');
+  close(mid.focusX, 600, 'focusX starts at target when turning on');
+  close(mid.focusY, 80, 'focusY starts at target when turning on');
+  assert.equal(mid.focusOn, true);
+
+  const end = bt.stateAt(2000);
+  close(end.slide, 400, 'end slide');
+  close(end.cursor, 200, 'end cursor');
+  assert.equal(end.zoomBlend, 1);
+});
+
+test('createBeatTimeline with scale=0 completes instantly for reduced motion', () => {
+  const beats = [
+    { major: 0, minor: false, kind: 'scales', durationMs: 1200, slide: 0, cursor: 0, focusX: 0, focusY: 100, focusOn: false, zoomMode: 'overview', introScales: ['C', 'D'], answerScale: null, marks: [], label: 'Intro' },
+    { major: 1, minor: false, kind: 'read', durationMs: 850, slide: 400, cursor: 600, focusX: 600, focusY: 100, focusOn: true, zoomMode: 'close', introScales: [], answerScale: 'D', marks: [{ rowName: 'D', x: 600, printed: false }], label: 'Read' },
+  ];
+  const bt = createBeatTimeline(beats, { pauseMs: 500, scale: 0 });
+  assert.equal(bt.totalWallMs, 0);
+  assert.equal(bt.motionTotalMs, 0);
+  const st = bt.stateAt(0);
+  close(st.slide, 400, 'instant final slide');
+  close(st.cursor, 600, 'instant final cursor');
+  assert.equal(st.answerScale, 'D');
 });
