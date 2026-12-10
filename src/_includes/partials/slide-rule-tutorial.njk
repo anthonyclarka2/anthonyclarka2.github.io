@@ -1,0 +1,32 @@
+{{ slideRuleTutorial.intro | safe }}
+{% for lesson in slideRuleTutorial.lessons %}
+<section class="tutorial-lesson">
+  <div class="tutorial-copy">
+    {{ lesson.html | safe }}
+  </div>
+  {% if interactive %}
+  <figure class="tutorial-diagram" data-diagram="{{ lesson.name }}" aria-label="{{ lesson.title }} diagram">
+    <svg viewBox="{{ lesson.drawing.viewBox }}" aria-hidden="true" focusable="false">
+      {{ lesson.drawing.content | safe }}
+    </svg>
+    <figcaption class="tutorial-controls" hidden>
+      <div class="tutorial-buttons">
+        <button class="ctrl-btn" type="button" data-action="previous">Previous step</button>
+        <button class="ctrl-btn" type="button" data-action="next">Next step</button>
+        <button class="ctrl-btn" type="button" data-action="reset">Reset</button>
+      </div>
+      {% if lesson.name != "tour" %}
+        {% if lesson.slide %}
+        <label>Slide <input name="slide" type="range" min="-320" max="320" step="any"></label>
+        {% endif %}
+        <label>Cursor <input name="cursor" type="range" min="0" max="320" step="any"></label>
+      {% endif %}
+      <div role="status">
+        <p class="tutorial-action" hidden></p>
+        <output aria-live="off"></output>
+      </div>
+    </figcaption>
+  </figure>
+  {% endif %}
+</section>
+{% endfor %}
