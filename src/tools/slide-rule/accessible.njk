@@ -1,0 +1,62 @@
+---
+layout: layouts/base-accessible.njk
+permalink: /slide-rule/accessible.html
+assetPrefix: ".."
+footerText: "jarvisclark.com · Hampshire, UK · Plain accessible overview (zero JavaScript)"
+footerLinkHref: ./index.html
+footerLinkLabel: Interactive simulator
+plainNav:
+  - href: ../accessible.html
+    label: Return to accessible home
+  - href: ./index.html
+    label: Launch interactive simulator
+  - href: "#controls"
+    label: Controls
+  - href: "#formulas"
+    label: Formulas
+  - href: "#references"
+    label: References
+eleventyComputed:
+  standardSiteEligible: "{{ tools.slideRule.standardSiteEligible }}"
+  standardSiteRkey: "{{ tools.slideRule.standardSiteRkey }}"
+  pageTitle: "{{ tools.slideRule.accessibleTitle }}"
+  pageDescription: "{{ tools.slideRule.description }}"
+---
+      <h1>{{ tools.slideRule.title }}</h1>
+      <p>
+        {{ tools.slideRule.summary }}
+      </p>
+      <p>
+        This is the zero-JavaScript overview and reference page. To run animations, step through calculations, or drag the slide and cursor, open the <a href="./index.html">interactive simulator</a> (which includes keyboard stepping, live readouts, and Low-Vision Mode).
+      </p>
+
+      <h2 id="controls">Controls and Modes</h2>
+      {%- for group in tools.slideRule.controls %}
+      <h3>{{ group.section }}</h3>
+      <ul>
+        {%- for item in group.items %}
+        <li>{{ item }}</li>
+        {%- endfor %}
+      </ul>
+      {%- endfor %}
+
+      <h2 id="formulas">Scales and Principles</h2>
+      <ul>
+        {%- for formula in tools.slideRule.formulas %}
+        <li><strong>{{ formula.eq }}</strong> — {{ formula.note }}</li>
+        {%- endfor %}
+      </ul>
+
+      <h3>Practical Notes</h3>
+      <ul>
+        {%- for note in tools.slideRule.notes %}
+        <li>{{ note }}</li>
+        {%- endfor %}
+      </ul>
+
+      <h2 id="references">References</h2>
+      <ul>
+        {%- for ref in tools.slideRule.references %}
+        <li><a href="{{ ref.href }}" rel="noopener noreferrer">{{ ref.title }}</a></li>
+        {%- endfor %}
+      </ul>

@@ -148,6 +148,7 @@ test('both pages share exact required content and exclude unbuilt or removed ite
     'https://sifa.id/p/zip.mu.social',
     './telescope-calculator/',
     './pq-monitor/',
+    './slide-rule/',
     'https://github.com/anthonyclarka2/keytog',
     'https://github.com/anthonyclarka2/sothspell',
     'https://github.com/anthonyclarka2/example-phase-workflow',
@@ -159,8 +160,6 @@ test('both pages share exact required content and exclude unbuilt or removed ite
     /Hampshire,\s*UK\s*·\s*Accessible/i,
     /docs\.j7k6\.org/i,
     /emacsnavsheet/i,
-    /slide-rule/i,
-    /slide rule/i,
     /pq-git/i,
     /PQ tracker/i,
   ];

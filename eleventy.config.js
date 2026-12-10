@@ -153,6 +153,36 @@ module.exports = function (eleventyConfig) {
   eleventyConfig.addPassthroughCopy({
     'src/tools/pq-monitor/check-pq.sh': 'pq-monitor/check-pq.sh',
   });
+  eleventyConfig.addPassthroughCopy({
+    'src/tools/slide-rule/slide-rule.css': 'slide-rule/slide-rule.css',
+  });
+  eleventyConfig.addPassthroughCopy({
+    'src/tools/slide-rule/geometry.js': 'slide-rule/geometry.js',
+  });
+  eleventyConfig.addPassthroughCopy({
+    'src/tools/slide-rule/parser.js': 'slide-rule/parser.js',
+  });
+  eleventyConfig.addPassthroughCopy({
+    'src/tools/slide-rule/plan.js': 'slide-rule/plan.js',
+  });
+  eleventyConfig.addPassthroughCopy({
+    'src/tools/slide-rule/tween.js': 'slide-rule/tween.js',
+  });
+  eleventyConfig.addPassthroughCopy({
+    'src/tools/slide-rule/camera.js': 'slide-rule/camera.js',
+  });
+  eleventyConfig.addPassthroughCopy({
+    'src/tools/slide-rule/rule669.js': 'slide-rule/rule669.js',
+  });
+  eleventyConfig.addPassthroughCopy({
+    'src/tools/slide-rule/render.js': 'slide-rule/render.js',
+  });
+  eleventyConfig.addPassthroughCopy({
+    'src/tools/slide-rule/challenge.js': 'slide-rule/challenge.js',
+  });
+  eleventyConfig.addPassthroughCopy({
+    'src/tools/slide-rule/app.js': 'slide-rule/app.js',
+  });
 
   eleventyConfig.setLibrary('md', createMarkdownEngine());
 
