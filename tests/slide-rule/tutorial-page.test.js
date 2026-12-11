@@ -49,6 +49,17 @@ test('the tutorial publishes seven worked lessons in three formats', () => {
   assert.doesNotMatch(plain, /<svg\b|<button\b|<script\b/);
 });
 
+test('the overview tells the reader to click labels and move the parts', () => {
+  const read = (file) =>
+    fs.readFileSync(path.join(SITE_DIR, 'slide-rule/tutorial', file), 'utf8');
+  const sentence =
+    'Click each label for more information. Move the slide and cursor to see how C and D interact.';
+  for (const content of [read('index.html'), read('accessible.html'), read('index.html.md')]) {
+    assert.ok(content.includes(sentence), 'overview sentence is missing');
+    assert.ok(!content.includes('Follow the arrows'), 'old overview sentence remains');
+  }
+});
+
 test('the tutorial introduces the rule and groups lessons into Basics and Advanced', () => {
   const read = (file) =>
     fs.readFileSync(path.join(SITE_DIR, 'slide-rule/tutorial', file), 'utf8');

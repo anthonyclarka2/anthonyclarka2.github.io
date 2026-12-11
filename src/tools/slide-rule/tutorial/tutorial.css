@@ -1,5 +1,6 @@
 .tutorial {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
 }
 
@@ -27,14 +28,20 @@
   position: relative;
   min-width: 0;
   margin: 0;
-  padding: 2.5rem 0.65rem 1rem;
+  padding: 0.65rem;
   border: 1px solid var(--line);
   border-radius: 0.5rem;
   background: var(--tint);
 }
 
+.tutorial-overview-scroll {
+  overflow-x: auto;
+  padding-block: 2.25rem;
+}
+
 .tutorial-overview-stage {
   position: relative;
+  min-width: 30rem;
 }
 
 .tutorial-overview-diagram {
@@ -63,7 +70,46 @@
 .tutorial-overview-ticks {
   fill: none;
   stroke: var(--ink);
-  stroke-width: 1.5;
+  stroke-width: 2;
+}
+
+.tutorial-overview-numeral {
+  fill: var(--ink);
+  font: 700 22px var(--mono);
+}
+
+.tutorial-overview-letter {
+  fill: var(--ink);
+  font: 700 30px var(--mono);
+}
+
+.tutorial-overview-index-mark {
+  fill: none;
+  stroke: var(--ic-apricot);
+  stroke-width: 3;
+}
+
+.tutorial-overview-diagram [data-highlight] {
+  transition: filter 0.2s ease-out;
+}
+
+.tutorial-overview-diagram .is-glowing {
+  filter: drop-shadow(0 0 3px var(--ic-apricot))
+    drop-shadow(0 0 8px var(--ic-apricot));
+}
+
+.tutorial-overview-diagram .is-glowing .tutorial-overview-ticks {
+  stroke: var(--ic-apricot);
+}
+
+.tutorial-overview-diagram .is-glowing .tutorial-overview-numeral {
+  fill: var(--ic-apricot);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tutorial-overview-diagram [data-highlight] {
+    transition: none;
+  }
 }
 
 .tutorial-overview-cursor {
@@ -297,10 +343,6 @@
 
 .tutorial-controls {
   padding: 0.35rem;
-}
-
-.tutorial-overview-figure > .tutorial-controls {
-  margin-block-start: 2.25rem;
 }
 
 .tutorial-buttons {

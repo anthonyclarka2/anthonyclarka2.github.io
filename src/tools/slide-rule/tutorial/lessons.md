@@ -4,7 +4,7 @@ Two numbered scales and a sliding hairline are enough to work out 2 × 3.
 
 ## The parts of a slide rule
 
-Follow the arrows from each name to the part it describes.
+Click each label for more information. Move the slide and cursor to see how C and D interact.
 
 - **Stock:** The fixed body holds the stationary scales.
 - **Slide:** The movable strip carries the C scale.

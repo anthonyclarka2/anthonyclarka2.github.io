@@ -7,29 +7,46 @@ const {
   createPartsDiagram,
 } = require('../../src/tools/slide-rule/tutorial/tutorial.js');
 
-test('the parts diagram points short arrows at six parts, three above and three below', () => {
-  const { features, height } = createPartsDiagram();
+test('every part has a short arrow that lands on the edge it names', () => {
+  const { features, geometry, height } = createPartsDiagram();
+  const landing = {
+    stock: geometry.stockTop,
+    slide: geometry.slideTop,
+    index: geometry.slideTop,
+    cursor: geometry.glassTop,
+    hairline: geometry.glassBottom,
+    scales: geometry.lowerBottom,
+  };
   assert.equal(features.length, 6);
-  assert.equal(features.filter((feature) => feature.side === 'above').length, 3);
   for (const feature of features) {
     const base = feature.side === 'above' ? 3 : height - 3;
-    assert.ok(
-      Math.abs(feature.tip[1] - base) <= 60,
-      `${feature.id} arrow is longer than 60 units`
-    );
+    const length = Math.abs(feature.tip[1] - base);
+    assert.ok(length >= 10 && length <= 60, `${feature.id} arrow is ${length} units`);
+    assert.equal(feature.tip[1], landing[feature.id], `${feature.id} arrow misses its part`);
   }
 });
 
-test('the parts diagram draws its arrows at the parts they name', () => {
+test('the cursor arrow and the hairline arrow do not share an axis', () => {
   const { features } = createPartsDiagram();
-  const byId = Object.fromEntries(features.map((feature) => [feature.id, feature]));
-  assert.deepEqual(byId.slide.part, 'slide');
-  assert.deepEqual(byId.hairline.part, 'cursor');
-  assert.ok(byId.slide.tip[0] >= 120 && byId.slide.tip[0] <= 860);
-  assert.ok([56, 92].includes(byId.slide.tip[1]), 'slide arrow must touch a slide edge');
-  assert.ok([56, 92].includes(byId.index.tip[1]), 'index arrow must touch a slide edge');
-  assert.equal(byId.index.part, 'slide');
-  assert.equal(byId.cursor.tip[1], 20, 'cursor arrow must touch the glass top');
+  const x = (id) => features.find((feature) => feature.id === id).tip[0];
+  assert.ok(Math.abs(x('cursor') - x('hairline')) >= 10);
+});
+
+test('every label highlights the part it names', () => {
+  const { content } = createPartsDiagram();
+  for (const id of ['stock', 'slide', 'scales', 'cursor', 'hairline', 'index']) {
+    assert.ok(content.includes(`data-highlight="${id}"`), `${id} has no highlight target`);
+  }
+});
+
+test('the rule carries C and D with the numerals from the first lesson', () => {
+  const { content } = createPartsDiagram();
+  assert.ok(content.includes('>C</text>'));
+  assert.ok(content.includes('>D</text>'));
+  for (const numeral of ['1', '1.2', '2', '3', '4', '5', '6', '7', '8']) {
+    assert.ok(content.includes(`>${numeral}</text>`), `missing numeral ${numeral}`);
+  }
+  assert.equal((content.match(/class="tutorial-overview-numeral"/g) || []).length, 20);
 });
 
 test('moving the slide or cursor keeps every label inside the diagram', () => {

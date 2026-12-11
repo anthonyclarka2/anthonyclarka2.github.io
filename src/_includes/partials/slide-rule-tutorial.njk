@@ -5,19 +5,21 @@
   </div>
   {% if interactive %}
   <figure class="tutorial-overview-figure">
-    <div class="tutorial-overview-stage">
-      <svg class="tutorial-overview-diagram" viewBox="{{ slideRuleTutorial.partsDrawing.viewBox }}" role="img" aria-labelledby="tutorial-overview-title tutorial-overview-description">
-        <title id="tutorial-overview-title">A simplified slide rule and its parts</title>
-        <desc id="tutorial-overview-description">Stock, slide, scales, cursor, hairline and index. Drag the slide or cursor to move them.</desc>
-        {{ slideRuleTutorial.partsDrawing.content | safe }}
-      </svg>
-      <ul class="tutorial-feature-list" aria-label="Slide rule parts" hidden>
-        {% for feature in slideRuleTutorial.partsDrawing.features %}
-        <li class="tutorial-feature" data-feature="{{ feature.id }}" data-side="{{ feature.side }}" data-x="{{ feature.tip[0] }}" data-part="{{ feature.part }}">
-          <button class="tutorial-feature-name" type="button" aria-controls="tutorial-feature-{{ feature.id }}" aria-expanded="false">{{ feature.label }}</button>
-        </li>
-        {% endfor %}
-      </ul>
+    <div class="tutorial-overview-scroll">
+      <div class="tutorial-overview-stage">
+        <svg class="tutorial-overview-diagram" viewBox="{{ slideRuleTutorial.partsDrawing.viewBox }}" role="img" aria-labelledby="tutorial-overview-title tutorial-overview-description">
+          <title id="tutorial-overview-title">A simplified slide rule and its parts</title>
+          <desc id="tutorial-overview-description">Stock, slide, scales, cursor, hairline and index. Drag the slide or cursor to move them.</desc>
+          {{ slideRuleTutorial.partsDrawing.content | safe }}
+        </svg>
+        <ul class="tutorial-feature-list" aria-label="Slide rule parts" hidden>
+          {% for feature in slideRuleTutorial.partsDrawing.features %}
+          <li class="tutorial-feature" data-feature="{{ feature.id }}" data-side="{{ feature.side }}" data-x="{{ feature.tip[0] }}" data-part="{{ feature.part }}">
+            <button class="tutorial-feature-name" type="button" aria-controls="tutorial-feature-{{ feature.id }}" aria-expanded="false">{{ feature.label }}</button>
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
     </div>
     <div class="tutorial-feature-panel" hidden>
       {% for feature in slideRuleTutorial.partsDrawing.features %}

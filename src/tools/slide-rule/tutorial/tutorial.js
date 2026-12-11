@@ -99,7 +99,7 @@
     };
     const format = (value) => Number(value.toPrecision(4));
     const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
-    const partLimits = { slide: [-120, 100], cursor: [-420, 300] };
+    const partLimits = { slide: [-120, 180], cursor: [-150, 355] };
     const x = (position) => Number(position.toFixed(2));
 
     function createDiagram(name) {
@@ -345,43 +345,65 @@
 
     function createPartsDiagram() {
       const width = 1000;
-      const height = 150;
-      const home = 560;
-      const marks = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 7, 8, 9, 10];
+      const height = 200;
+      const at = (value) =>
+        Number((240 + 520 * Math.log10(value)).toFixed(2));
+      const labelled = [1, 1.2, 2, 3, 4, 5, 6, 7, 8, 10];
+      const marks = [1, 1.2, 1.4, 1.6, 1.8, 2, 2.5, 3, 3.5, 4, 4.5, 5, 6, 7, 8, 9, 10];
+      const home = at(2);
+      const geometry = {
+        stockTop: 26,
+        slideTop: 54,
+        slideBottom: 114,
+        lowerBottom: 166,
+        glassTop: 16,
+        glassBottom: 176,
+      };
       const features = [
-        { id: 'stock', side: 'above', tip: [170, 30] },
-        { id: 'slide', side: 'above', tip: [340, 56], part: 'slide' },
-        { id: 'cursor', side: 'above', tip: [home, 20], part: 'cursor' },
-        { id: 'scales', side: 'below', tip: [300, 118] },
-        { id: 'hairline', side: 'below', tip: [home, 128], part: 'cursor' },
-        { id: 'index', side: 'below', tip: [860, 92], part: 'slide' },
+        { id: 'stock', side: 'above', tip: [150, geometry.stockTop] },
+        { id: 'cursor', side: 'above', tip: [home - 18, geometry.glassTop], part: 'cursor' },
+        { id: 'slide', side: 'above', tip: [600, geometry.slideTop], part: 'slide' },
+        { id: 'index', side: 'above', tip: [at(10), geometry.slideTop], part: 'slide' },
+        { id: 'hairline', side: 'below', tip: [home, geometry.glassBottom], part: 'cursor' },
+        { id: 'scales', side: 'below', tip: [880, geometry.lowerBottom] },
       ];
       const arrow = ({ side, tip: [x, y] }) => {
         const base = side === 'above' ? 3 : height - 3;
         return `<path class="tutorial-overview-arrow" d="M${x} ${base}V${y}"/>`;
       };
       const arrows = (match) => features.filter(match).map(arrow).join('');
-      const ticks = (start, length, base, direction) =>
+      const ticks = (base, direction) =>
         marks
           .map((value) => {
-            const x = (start + length * Math.log10(value)).toFixed(2);
-            const size = Number.isInteger(value) ? 10 : 5;
-            return `M${x} ${base}v${direction * size}`;
+            const size = labelled.includes(value) ? 10 : 5;
+            return `M${at(value)} ${base}v${direction * size}`;
           })
           .join('');
+      const numerals = (baseline) =>
+        labelled
+          .map(
+            (value) =>
+              `<text class="tutorial-overview-numeral" x="${at(value)}" y="${baseline}" text-anchor="middle">${value === 10 ? 1 : value}</text>`
+          )
+          .join('');
+      const slideLeft = at(1) - 18;
+      const slideRight = at(10) + 18;
       const content = [
         '<defs><marker id="tutorial-overview-arrow-head" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0 6 3 0 6z"/></marker></defs>',
-        '<rect class="tutorial-overview-stock" x="100" y="30" width="780" height="22" rx="3"/>',
-        '<rect class="tutorial-overview-stock" x="100" y="96" width="780" height="22" rx="3"/>',
-        `<path class="tutorial-overview-ticks" d="${ticks(100, 780, 96, 1)}"/>`,
+        `<rect class="tutorial-overview-stock" data-highlight="stock" x="80" y="${geometry.stockTop}" width="840" height="24" rx="3"/>`,
+        `<rect class="tutorial-overview-stock" data-highlight="stock" x="80" y="118" width="840" height="${geometry.lowerBottom - 118}" rx="3"/>`,
+        `<g data-highlight="scales"><path class="tutorial-overview-ticks" d="${ticks(124, 1)}"/>${numerals(156)}</g>`,
+        '<text class="tutorial-overview-letter" x="62" y="96" text-anchor="end">C</text>',
+        '<text class="tutorial-overview-letter" x="62" y="156" text-anchor="end">D</text>',
         '<g data-drag="slide">',
-        '<rect class="tutorial-overview-slide" x="120" y="56" width="740" height="36" rx="3"/>',
-        `<path class="tutorial-overview-ticks" d="${ticks(120, 740, 92, -1)}"/>`,
+        `<rect class="tutorial-overview-slide" data-highlight="slide" x="${slideLeft}" y="${geometry.slideTop}" width="${slideRight - slideLeft}" height="${geometry.slideBottom - geometry.slideTop}" rx="3"/>`,
+        `<g data-highlight="scales"><path class="tutorial-overview-ticks" d="${ticks(108, -1)}"/>${numerals(92)}</g>`,
+        `<path class="tutorial-overview-index-mark" data-highlight="index" d="M${at(10)} 108V98"/>`,
         arrows((feature) => feature.part === 'slide'),
         '</g>',
         '<g data-drag="cursor">',
-        `<rect class="tutorial-overview-cursor" x="${home - 26}" y="20" width="52" height="104" rx="4"/>`,
-        `<path class="tutorial-overview-hairline" d="M${home} 16V128"/>`,
+        `<rect class="tutorial-overview-cursor" data-highlight="cursor" x="${home - 26}" y="${geometry.glassTop}" width="52" height="${geometry.glassBottom - geometry.glassTop}" rx="4"/>`,
+        `<path class="tutorial-overview-hairline" data-highlight="hairline" d="M${home} ${geometry.glassTop}V${geometry.glassBottom}"/>`,
         arrows((feature) => feature.part === 'cursor'),
         '</g>',
         arrows((feature) => !feature.part),
@@ -392,6 +414,7 @@
         height,
         content,
         features,
+        geometry,
         limits: partLimits,
       };
     }
@@ -410,6 +433,7 @@
           return {
             feature,
             button,
+            id: feature.dataset.feature,
             paragraph: overview.querySelector(
               `#${button.getAttribute('aria-controls')}`
             ),
@@ -432,6 +456,11 @@
             (!entry.dismissed && (entry.hover || entry.focus));
           entry.button.setAttribute('aria-expanded', String(open));
           entry.paragraph.hidden = !open;
+          for (const target of svg.querySelectorAll(
+            `[data-highlight~="${entry.id}"]`
+          )) {
+            target.classList.toggle('is-glowing', open);
+          }
         }
         panel.hidden = entries.every((entry) => entry.paragraph.hidden);
         for (const part of Object.keys(moves)) {
