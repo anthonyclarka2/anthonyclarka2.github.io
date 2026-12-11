@@ -2,7 +2,20 @@
 
 Two numbered scales and a sliding hairline are enough to work out 2 × 3.
 
-## Multiply 2 × 3
+## The parts of a slide rule
+
+Follow the arrows from each name to the part it describes.
+
+- **Stock:** The fixed body holds the stationary scales.
+- **Slide:** The movable strip carries the C scale.
+- **Scales:** Equal ratios occupy equal distances.
+- **Cursor:** The clear frame lines up values.
+- **Hairline:** The fine vertical line marks one position.
+- **Index:** The right index stands for ten.
+
+## Basics
+
+### Multiply 2 × 3
 
 Find C and D on the front of the rule. C is on the **slide**, the strip that moves. D is on the fixed body, called the **stock**.
 
@@ -10,7 +23,7 @@ Find C and D on the front of the rule. C is on the **slide**, the strip that mov
 2. Leave the slide there. Move the clear cursor until its fine vertical line, the **hairline**, crosses 3 on C.
 3. Follow the hairline down to D. It crosses 6, the product of 2 and 3.
 
-## See what doubling looks like
+### See what doubling looks like
 
 Look at the spacing on D. The ticks crowd closer together toward the right. Compare three stretches of the scale.
 
@@ -20,7 +33,7 @@ Look at the spacing on D. The ticks crowd closer together toward the right. Comp
 
 On a **logarithmic scale**, equal ratios occupy equal distances. When you set C’s left index over 2 on D, you add the distance from 1 to 3 on C to the distance from 1 to 2 on D. Those two lengths laid end to end reach 6.
 
-## Use the other end for 4 × 3
+### Use the other end for 4 × 3
 
 Four threes come to a little more than ten. Keep that estimate in mind as you read the scale.
 
@@ -28,7 +41,7 @@ Four threes come to a little more than ten. Keep that estimate in mind as you re
 2. Move the slide left until the **right index** of C sits over 4 on D. The 1 printed at this end represents 10, one full scale length from the left index.
 3. Bring the hairline to 3 on C. D reads 1.2. The same graduation serves for 1.2, 12 and 120. Your estimate puts the decimal point in the right place for 4 × 3, giving **12**.
 
-## Divide 8 by 2
+### Divide 8 by 2
 
 For division, start with the product and work back to the index.
 
@@ -36,14 +49,16 @@ For division, start with the product and work back to the index.
 2. Hold the cursor there and move the slide until 2 on C meets the hairline. You now have 2 on C directly above 8 on D.
 3. Look under the left index of C. D reads 4, so 8 ÷ 2 = 4.
 
-## Read a square and its root
+## Advanced
+
+### Read a square and its root
 
 Turn the rule over and find A and D. Across the length where D runs from 1 to 10, A covers two tenfold ranges, called **decades**. The first runs from 1 to 10 and the second from 10 to 100.
 
 1. Set the hairline at 4 on D. Follow it up to A. It lands in the second decade at 16, so 4² = 16.
 2. Keep the cursor still and read the pair in reverse. Start at 16 on A and follow the hairline down to 4 on D. The square root of 16 is 4.
 
-## Find the sine of 30°
+### Find the sine of 30°
 
 On the back face, S carries angles in degrees. D gives the corresponding sine when the slide is in its home position.
 
@@ -51,7 +66,7 @@ On the back face, S carries angles in degrees. D gives the corresponding sine wh
 2. Find 30° on S and move the hairline to it.
 3. Follow the hairline down to 5 on D. The S scale pairs angles with sines from 0.1 to 1, so the 5 stands for **0.5**. In a right triangle with a 30° angle, the side opposite that angle is half the hypotenuse.
 
-## Find your way around the two faces
+### Find your way around the two faces
 
 The letters on this K&E 4181-3 tell you which rows to use for a job.
 
@@ -61,6 +76,6 @@ The letters on this K&E 4181-3 tell you which rows to use for a job.
 
 **Try it.** A length of cord measures 1.8 metres. How much cord would you need for four equal lengths?
 
-### Check your reading
+#### Check your reading
 
 Set the left index of C over 1.8 on D and bring the hairline to 4 on C. D reads 7.2. Four lengths of just under 2 metres should total just under 8 metres, so **7.2 metres** fits.

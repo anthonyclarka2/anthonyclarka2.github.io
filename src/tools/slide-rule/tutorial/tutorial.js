@@ -14,6 +14,9 @@
       root.SlideRuleRender
     );
     document.querySelectorAll('[data-diagram]').forEach(tutorial.connect);
+    document
+      .querySelectorAll('[data-feature-overview]')
+      .forEach(tutorial.connectOverview);
   }
 })(
   globalThis,
@@ -96,6 +99,7 @@
     };
     const format = (value) => Number(value.toPrecision(4));
     const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+    const partLimits = { slide: [-120, 100], cursor: [-420, 300] };
     const x = (position) => Number(position.toFixed(2));
 
     function createDiagram(name) {
@@ -339,6 +343,182 @@
       controls.hidden = false;
     }
 
-    return { createDiagram, connect, names: Object.keys(diagrams) };
+    function createPartsDiagram() {
+      const width = 1000;
+      const height = 150;
+      const home = 560;
+      const marks = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 7, 8, 9, 10];
+      const features = [
+        { id: 'stock', side: 'above', tip: [170, 30] },
+        { id: 'slide', side: 'above', tip: [340, 56], part: 'slide' },
+        { id: 'cursor', side: 'above', tip: [home, 20], part: 'cursor' },
+        { id: 'scales', side: 'below', tip: [300, 118] },
+        { id: 'hairline', side: 'below', tip: [home, 128], part: 'cursor' },
+        { id: 'index', side: 'below', tip: [860, 92], part: 'slide' },
+      ];
+      const arrow = ({ side, tip: [x, y] }) => {
+        const base = side === 'above' ? 3 : height - 3;
+        return `<path class="tutorial-overview-arrow" d="M${x} ${base}V${y}"/>`;
+      };
+      const arrows = (match) => features.filter(match).map(arrow).join('');
+      const ticks = (start, length, base, direction) =>
+        marks
+          .map((value) => {
+            const x = (start + length * Math.log10(value)).toFixed(2);
+            const size = Number.isInteger(value) ? 10 : 5;
+            return `M${x} ${base}v${direction * size}`;
+          })
+          .join('');
+      const content = [
+        '<defs><marker id="tutorial-overview-arrow-head" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0 6 3 0 6z"/></marker></defs>',
+        '<rect class="tutorial-overview-stock" x="100" y="30" width="780" height="22" rx="3"/>',
+        '<rect class="tutorial-overview-stock" x="100" y="96" width="780" height="22" rx="3"/>',
+        `<path class="tutorial-overview-ticks" d="${ticks(100, 780, 96, 1)}"/>`,
+        '<g data-drag="slide">',
+        '<rect class="tutorial-overview-slide" x="120" y="56" width="740" height="36" rx="3"/>',
+        `<path class="tutorial-overview-ticks" d="${ticks(120, 740, 92, -1)}"/>`,
+        arrows((feature) => feature.part === 'slide'),
+        '</g>',
+        '<g data-drag="cursor">',
+        `<rect class="tutorial-overview-cursor" x="${home - 26}" y="20" width="52" height="104" rx="4"/>`,
+        `<path class="tutorial-overview-hairline" d="M${home} 16V128"/>`,
+        arrows((feature) => feature.part === 'cursor'),
+        '</g>',
+        arrows((feature) => !feature.part),
+      ].join('');
+      return {
+        viewBox: `0 0 ${width} ${height}`,
+        width,
+        height,
+        content,
+        features,
+        limits: partLimits,
+      };
+    }
+
+    function connectOverview(overview) {
+      const svg = overview.querySelector('svg');
+      const list = overview.querySelector('.tutorial-feature-list');
+      const panel = overview.querySelector('.tutorial-feature-panel');
+      const controls = overview.querySelector('.tutorial-controls');
+      const ranges = [...controls.querySelectorAll('input[type="range"]')];
+      const { width } = svg.viewBox.baseVal;
+      const moves = { slide: 0, cursor: 0 };
+      const entries = [...list.querySelectorAll('.tutorial-feature')].map(
+        (feature) => {
+          const button = feature.querySelector('.tutorial-feature-name');
+          return {
+            feature,
+            button,
+            paragraph: overview.querySelector(
+              `#${button.getAttribute('aria-controls')}`
+            ),
+            part: feature.dataset.part,
+            x: Number(feature.dataset.x),
+            hover: false,
+            focus: false,
+            pinned: false,
+            dismissed: false,
+          };
+        }
+      );
+
+      function render() {
+        for (const entry of entries) {
+          const offset = entry.part ? moves[entry.part] : 0;
+          entry.feature.style.left = `${((entry.x + offset) / width) * 100}%`;
+          const open =
+            entry.pinned ||
+            (!entry.dismissed && (entry.hover || entry.focus));
+          entry.button.setAttribute('aria-expanded', String(open));
+          entry.paragraph.hidden = !open;
+        }
+        panel.hidden = entries.every((entry) => entry.paragraph.hidden);
+        for (const part of Object.keys(moves)) {
+          svg
+            .querySelector(`[data-drag="${part}"]`)
+            .setAttribute('transform', `translate(${moves[part]} 0)`);
+        }
+        for (const range of ranges) range.value = moves[range.name];
+      }
+
+      for (const entry of entries) {
+        entry.button.addEventListener('pointerenter', (event) => {
+          if (event.pointerType === 'touch') return;
+          entry.hover = true;
+          entry.dismissed = false;
+          render();
+        });
+        entry.button.addEventListener('pointerleave', (event) => {
+          if (event.pointerType === 'touch') return;
+          entry.hover = false;
+          render();
+        });
+        entry.button.addEventListener('focus', () => {
+          entry.focus = true;
+          entry.dismissed = false;
+          render();
+        });
+        entry.button.addEventListener('blur', () => {
+          entry.focus = false;
+          render();
+        });
+        entry.button.addEventListener('click', () => {
+          entry.pinned = !entry.pinned;
+          entry.dismissed = !entry.pinned;
+          render();
+        });
+      }
+
+      for (const range of ranges) {
+        const [min, max] = partLimits[range.name];
+        range.min = String(min);
+        range.max = String(max);
+        range.addEventListener('input', () => {
+          moves[range.name] = range.valueAsNumber;
+          render();
+        });
+      }
+
+      const at = (event) =>
+        new DOMPoint(event.clientX, event.clientY).matrixTransform(
+          svg.getScreenCTM().inverse()
+        ).x;
+      let drag;
+      svg.addEventListener('pointerdown', (event) => {
+        const part = event.target.closest('[data-drag]')?.dataset.drag;
+        if (!part || drag || event.button !== 0) return;
+        svg.setPointerCapture(event.pointerId);
+        drag = {
+          part,
+          id: event.pointerId,
+          origin: at(event),
+          start: moves[part],
+        };
+      });
+      svg.addEventListener('pointermove', (event) => {
+        if (event.pointerId !== drag?.id) return;
+        moves[drag.part] = clamp(
+          drag.start + at(event) - drag.origin,
+          ...partLimits[drag.part]
+        );
+        render();
+      });
+      svg.addEventListener('lostpointercapture', () => {
+        drag = undefined;
+      });
+
+      render();
+      list.hidden = false;
+      controls.hidden = false;
+    }
+
+    return {
+      createDiagram,
+      createPartsDiagram,
+      connect,
+      connectOverview,
+      names: Object.keys(diagrams),
+    };
   }
 );

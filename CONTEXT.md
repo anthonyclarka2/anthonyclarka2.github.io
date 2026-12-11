@@ -1,4 +1,4 @@
-# Context: Slide Rule Worktree (`antigravity-slide-rule-scales`)
+# Context: Slide Rule Tutorial and Simulator
 
 - **Instrument:** 10-inch K&E 4181-3 Log Log Duplex Decitrig (21 verified rows across Front and Back faces, 1-decade axis).
 - **Theme:** Aligned with `anthonyclarka2.github.io` Hybrid C (Wayfinder Windowed Bento) with `light-dark()`, `[data-theme]`, and Low-Vision Mode (`?view=accessible`).
@@ -7,5 +7,6 @@
 
 ## Tutorial
 
-- `codex/slide-rule-tutorial` adds `/slide-rule/tutorial/`, a plain accessible page and a Markdown companion. Start from the link in the simulator or serve the route with `npm start`.
-- Last verified with `npm run build`, `npm test` (318 passing), and desktop and mobile Chrome. The public simulator URL returned HTTP 404 on 10 December 2026. After deployment, verify the URL serves the simulator before adding the closing link. See [tutorial brief](plans/SLIDE-RULE-TUTORIAL.md).
+- `/slide-rule/tutorial/` starts with a labeled slide-rule overview bento, followed by separate **Basics** and **Advanced** lesson bento sections. Part names sit above and below the drawing with short arrows; the slide and cursor are draggable and their labels move with them. Descriptions open in a panel beneath the diagram on hover/focus and stay open when clicked/tapped until toggled again.
+- The interactive page, zero-JavaScript accessible page, and Markdown companion are generated from `src/tools/slide-rule/tutorial/lessons.md`. Start from the simulator link or serve the route with `npm start`. See [tutorial brief](plans/SLIDE-RULE-TUTORIAL.md).
+- Last verified with `npm run build`, `npm test` (323 passing), desktop and 375×812 screenshots, hover dismissal, click pin/unpin, slider movement, and a dispatched-pointer drag of the slide and cursor. The drag test stubbed `setPointerCapture`, so real touch and capture behaviour remain unverified: no physical touch device was available.
