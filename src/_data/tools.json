@@ -132,5 +132,63 @@
         "href": "https://github.blog/engineering/platform-security/post-quantum-security-for-ssh-access-on-github/"
       }
     ]
+  },
+  "slideRule": {
+    "slug": "slide-rule",
+    "standardSiteEligible": true,
+    "standardSiteRkey": "3n4cypmv36s2b",
+    "publishedAt": "2026-12-10T13:33:00Z",
+    "tags": ["slide-rule", "mathematics", "logarithms", "calculator", "svg"],
+    "title": "K&E 4181-3 Slide Rule Simulator",
+    "pageTitle": "Slide Rule — K&E 4181-3 Mechanical Calculator — jarvisclark.com",
+    "accessibleTitle": "K&E 4181-3 Slide Rule Simulator — Accessible Overview — jarvisclark.com",
+    "interactiveLabel": "Interactive simulator",
+    "description": "An interactive, step-by-step SVG simulation of a 10-inch K&E 4181-3 Log Log Duplex Decitrig slide rule.",
+    "summary": "Simulates a 10-inch K&E 4181-3 Log Log Duplex Decitrig slide rule with step-by-step animated alignment, graduated scale highlights, direct pointer dragging, logarithmic distance X-Ray overlays, a 3x reading loupe, and five bench challenges.",
+    "controls": [
+      {
+        "section": "Expression & Transport",
+        "items": [
+          "Expression input with preset chips and URL state sharing via Copy link",
+          "Play/Pause, Step Back/Forward, Replay, and clickable scrub ticks for every move and reading beat"
+        ]
+      },
+      {
+        "section": "Rule & Display Modes",
+        "items": [
+          "Front and Back face toggle across all 22 duplex scales",
+          "Guided steps, Log distance X-Ray, 3x Loupe, Bench Challenge, and direct slide/cursor pointer dragging"
+        ]
+      }
+    ],
+    "formulas": [
+      {
+        "eq": "log10(a · b) = log10(a) + log10(b)",
+        "note": "Multiplication and division on C, D, CF, DF, CI, and DI add or subtract physical lengths along single-decade logarithmic scales."
+      },
+      {
+        "eq": "A = D^2, K = D^3, L = log10(D)",
+        "note": "Multi-decade and linear scales pair directly against D without moving the slide for squares, cubes, roots, and base-10 logarithms."
+      },
+      {
+        "eq": "LLn(x) = log10(|ln(x)|)",
+        "note": "Six log-log scales (LL1-LL3 above 1, LL01-LL03 below 1) evaluate natural logarithms, exponentials, and general powers x^y."
+      }
+    ],
+    "notes": [
+      "Addition and subtraction cannot be performed on logarithmic scales and are explicitly refused with a clear explanation.",
+      "Single-decade scales (C and D) leave decimal-point placement to the operator; right-hand index swaps prevent off-scale runs.",
+      "Trig scales on the back face cover S (sin/cos), T (tan up to 45 deg, complements on DI above 45 deg), and SRT (small angles below 5.73 deg)."
+    ],
+    "references": [
+      {
+        "title": "Slide rule (Wikipedia)",
+        "href": "https://en.wikipedia.org/wiki/Slide_rule"
+      },
+      {
+        "title": "Keuffel & Esser 4181-3 (Wikipedia)",
+        "href": "https://en.wikipedia.org/wiki/Keuffel_and_Esser"
+      }
+    ]
   }
 }

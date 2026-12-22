@@ -1,0 +1,187 @@
+.tutorial {
+  gap: 0;
+}
+
+.tutorial > h1 {
+  margin-block: 0 0.25em;
+  font-size: clamp(2rem, 4vw, 3.5rem);
+  line-height: 1.12;
+}
+
+.tutorial > p {
+  margin-block: 0 1.5rem;
+}
+
+.tutorial-lesson {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  align-items: start;
+  gap: 1rem clamp(1rem, 3vw, 2.5rem);
+  padding-block: 1.5rem;
+  border-top: 1px solid var(--line);
+}
+
+.tutorial-copy h2 {
+  margin-block: 0 0.5em;
+  line-height: 1.25;
+}
+
+.tutorial-copy ol {
+  padding-inline-start: 1.45em;
+}
+
+.tutorial-copy li + li {
+  margin-block-start: 0.45em;
+}
+
+.tutorial-copy [aria-current='step']::marker {
+  color: var(--ic-apricot);
+  font-weight: 800;
+}
+
+.tutorial-diagram {
+  min-width: 0;
+  margin: 0;
+  padding: 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--tint);
+}
+
+.tutorial-diagram svg {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+}
+
+.tutorial-row {
+  fill: var(--ink);
+  stroke: none;
+  font: 14px var(--mono);
+}
+
+.tutorial-row path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3px;
+}
+
+.tutorial-row.is-highlighted {
+  color: var(--ic-apricot);
+  fill: var(--ic-apricot);
+  font-weight: 700;
+}
+
+.tutorial-stock {
+  fill: var(--paper);
+}
+.tutorial-slide {
+  fill: var(--mat);
+}
+
+.tutorial-scale-name {
+  paint-order: stroke;
+  stroke: var(--tint);
+  stroke-width: 4;
+  stroke-linejoin: round;
+}
+
+.tutorial-hairline {
+  color: var(--ic-apricot);
+}
+
+.tutorial-hairline rect {
+  fill: currentColor;
+  fill-opacity: 0.12;
+  stroke: currentColor;
+  stroke-opacity: 0.5;
+}
+
+.tutorial-hairline path,
+.tutorial-span {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+.tutorial-span {
+  color: var(--muted);
+  stroke-linecap: square;
+  stroke-width: 5;
+}
+
+.tutorial-span.is-highlighted {
+  color: var(--ic-apricot);
+}
+
+.tutorial-diagram:has(.tutorial-controls:not([hidden])) [data-drag] {
+  cursor: ew-resize;
+  touch-action: pan-y pinch-zoom;
+}
+
+.tutorial-controls {
+  padding: 0.35rem;
+}
+
+.tutorial-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-block-end: 0.6rem;
+}
+
+.tutorial-buttons button {
+  min-height: 2.75rem;
+}
+
+.tutorial-buttons [aria-disabled='true'] {
+  color: var(--muted);
+  cursor: default;
+}
+
+.tutorial-action {
+  margin-block: 0 0.65rem;
+}
+
+.tutorial-controls label {
+  display: grid;
+  grid-template-columns: 4em minmax(0, 1fr);
+  align-items: center;
+}
+
+.tutorial-controls input {
+  width: 100%;
+  min-height: 2.75rem;
+  margin: 0;
+  accent-color: var(--ic-apricot);
+}
+
+.tutorial-controls input:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.tutorial-controls output {
+  display: block;
+  margin-block-start: 0.4em;
+  font-weight: 600;
+}
+
+@media (max-width: 760px) {
+  .tutorial-lesson {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+:root[data-a11y-mode='accessible'] .tutorial-lesson {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (max-width: 420px) {
+  .tutorial {
+    padding-inline: 0.5rem;
+  }
+  .tutorial-row {
+    font-size: 17px;
+  }
+}

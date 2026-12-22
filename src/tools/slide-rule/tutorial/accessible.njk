@@ -1,0 +1,16 @@
+---
+layout: layouts/base-accessible.njk
+permalink: /slide-rule/tutorial/accessible.html
+assetPrefix: ../..
+footerLinkHref: ./
+footerLinkLabel: Interactive tutorial
+eleventyComputed:
+  pageTitle: "{{ slideRuleTutorial.title }}"
+  description: "{{ slideRuleTutorial.description }}"
+plainNav:
+  - href: ../../accessible.html
+    label: Plain home
+  - href: ./
+    label: Interactive tutorial
+---
+{% include "partials/slide-rule-tutorial.njk" %}

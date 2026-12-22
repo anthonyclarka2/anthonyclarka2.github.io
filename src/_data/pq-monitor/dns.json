@@ -3,7 +3,7 @@
   "domain": "dns",
   "title": "DNS",
   "description": "Probes DNS-over-TLS (port 853) and DNS-over-HTTPS (port 443) PQ key-share negotiation on major public resolvers, alongside DNSSEC post-quantum algorithm standardization.",
-  "lastChanged": "2026-12-21",
+  "lastChanged": "2026-12-15",
   "resolvers": [
     {
       "id": "cloudflare",

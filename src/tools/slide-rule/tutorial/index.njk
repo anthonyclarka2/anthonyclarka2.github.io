@@ -1,0 +1,20 @@
+---
+layout: layouts/base-visual.njk
+permalink: /slide-rule/tutorial/index.html
+assetPrefix: ../..
+isSubpage: true
+plainHref: ./accessible.html
+plainLabel: Plain tutorial
+extraCss: ./tutorial.css
+eleventyComputed:
+  pageTitle: "{{ slideRuleTutorial.title }}"
+  description: "{{ slideRuleTutorial.description }}"
+---
+<main id="main-content" class="win-card tutorial">
+  {% set interactive = true %}
+  {% include "partials/slide-rule-tutorial.njk" %}
+</main>
+<script src="../geometry.js" defer></script>
+<script src="../rule669.js" defer></script>
+<script src="../render.js" defer></script>
+<script src="./tutorial.js" defer></script>
