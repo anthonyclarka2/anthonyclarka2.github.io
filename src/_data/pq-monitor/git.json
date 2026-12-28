@@ -3,7 +3,7 @@
   "domain": "git",
   "title": "Git, SSH & YubiKey",
   "description": "Tracks post-quantum authentication and commit signing keys (plus ML-KEM SSH transport) across YubiKey OpenPGP subkeys, GnuPG gpg-agent, macOS & Homebrew OpenSSH, and 6 Git hosting providers.",
-  "lastChanged": "2026-12-07",
+  "lastChanged": "2026-12-28",
   "components": {
     "yubikey-storage": {
       "id": "yubikey-storage",
@@ -94,7 +94,7 @@
       "id": "homebrew-openssh",
       "title": "Homebrew OpenSSH",
       "shortTitle": "Homebrew OpenSSH",
-      "subtitle": "/opt/homebrew/bin/ssh (OpenSSH 10.6p2) (#7)",
+      "subtitle": "/opt/homebrew/bin/ssh (OpenSSH 10.7p1) (#7)",
       "verificationMethod": "live-probe",
       "compliant": true,
       "keyAlgorithms": [
@@ -110,7 +110,7 @@
           "sntrup761x25519-sha512"
         ]
       },
-      "summary": "Homebrew OpenSSH (10.6p2) supports standardized ssh-mldsa44-ed25519 authentication keys and defaults to mlkem768x25519-sha256 transport KEX without macOS crypto overrides.",
+      "summary": "Homebrew OpenSSH (10.7p1) supports standardized ssh-mldsa44-ed25519 authentication keys and defaults to mlkem768x25519-sha256 transport KEX without macOS crypto overrides.",
       "caveats": [
         "Requires /opt/homebrew/bin ahead of /usr/bin in PATH so git and shells pick up Homebrew ssh instead of Apple's system binary."
       ],
@@ -123,7 +123,7 @@
       "id": "github",
       "name": "GitHub",
       "sshHost": "github.com",
-      "sshBanner": "SSH-2.0-91c8027f",
+      "sshBanner": "SSH-2.0-f2a366d0",
       "commitVerify": {
         "verificationMethod": "spec-and-release",
         "compliant": false,
@@ -232,7 +232,7 @@
       "id": "bitbucket",
       "name": "Bitbucket Cloud",
       "sshHost": "bitbucket.org",
-      "sshBanner": "SSH-2.0-conker_761dff656e-17539 8f025fffdb78",
+      "sshBanner": "SSH-2.0-conker_94cef81fc9-17841 8c237039f4b6",
       "commitVerify": {
         "verificationMethod": "spec-and-release",
         "compliant": false,
