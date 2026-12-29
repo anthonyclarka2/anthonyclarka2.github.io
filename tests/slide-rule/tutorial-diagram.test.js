@@ -5,6 +5,7 @@ const test = require('node:test');
 const {
   createDiagram,
   createPartsDiagram,
+  layoutOverviewLabels,
 } = require('../../src/tools/slide-rule/tutorial/tutorial.js');
 
 test('every part has a short arrow that lands on the edge it names', () => {
@@ -55,6 +56,39 @@ test('moving the slide or cursor keeps every label inside the diagram', () => {
     for (const offset of limits[feature.part]) {
       const x = feature.tip[0] + offset;
       assert.ok(x >= 0 && x <= width, `${feature.id} leaves the diagram at ${offset}`);
+    }
+  }
+});
+
+test('overview labels do not stagger at home and stagger when colliding', () => {
+  const { features } = createPartsDiagram();
+  const atHome = layoutOverviewLabels(features, { slide: 0, cursor: 0 });
+  for (const item of atHome) {
+    assert.equal(item.staggered, false, `${item.id} should not stagger at home`);
+  }
+
+  // Cursor moved to far right puts Cursor near Index above the slide.
+  const farRight = layoutOverviewLabels(features, { slide: 0, cursor: 360 });
+  const above = farRight.filter((item) => item.side === 'above');
+  const colliding = above.filter(
+    (item) => item.id === 'cursor' || item.id === 'index'
+  );
+  assert.equal(colliding.length, 2);
+  assert.notEqual(
+    colliding[0].staggered,
+    colliding[1].staggered,
+    'cursor and index must sit on different tiers when close'
+  );
+
+  // Slide moved left brings Slide/Index near Stock/Cursor.
+  const slideLeft = layoutOverviewLabels(features, { slide: -140, cursor: 0 });
+  const aboveLeft = slideLeft.filter((item) => item.side === 'above').sort((a, b) => a.x - b.x);
+  for (let i = 1; i < aboveLeft.length; i++) {
+    if (aboveLeft[i].x - aboveLeft[i - 1].x < 115) {
+      assert.ok(
+        aboveLeft[i].staggered || aboveLeft[i - 1].staggered,
+        `${aboveLeft[i - 1].id} and ${aboveLeft[i].id} overlap on the same tier`
+      );
     }
   }
 });

@@ -370,3 +370,109 @@ test('every supported operation provides semantic stages starting with intro', (
     assert.deepEqual(p.log, p.stages.map((s) => s.say), `${expr} log mirrors stage sentences`);
   }
 });
+
+test('folded DF/D handles pi multiplication and division in one hairline move', () => {
+  const m1 = run('5 * pi');
+  assert.equal(m1.supported, true);
+  assert.deepEqual(m1.scales, ['D', 'DF']);
+  assert.equal(m1.readScale, 'DF');
+  close(m1.result, 5 * Math.PI, '5 * pi result');
+  close(m1.reading, 5 * Math.PI, '5 * pi reading');
+
+  const m2 = run('pi * 5');
+  assert.equal(m2.supported, true);
+  assert.deepEqual(m2.scales, ['D', 'DF']);
+  close(m2.reading, 5 * Math.PI, 'pi * 5 reading');
+
+  const d1 = run('20 / pi');
+  assert.equal(d1.supported, true);
+  assert.deepEqual(d1.scales, ['DF', 'D']);
+  assert.equal(d1.readScale, 'D');
+  close(d1.result, 20 / Math.PI, '20 / pi result');
+  close(d1.reading, 20 / Math.PI, '20 / pi reading');
+});
+
+test('CI and CIF handle direct reciprocals with the slide at home', () => {
+  const r = run('1 / 4');
+  assert.equal(r.supported, true);
+  assert.deepEqual(r.scales, ['D', 'CI']);
+  assert.equal(r.readScale, 'CI');
+  close(r.result, 0.25, '1 / 4 result');
+  close(r.reading, 0.25, '1 / 4 reading');
+  assert.equal(r.steps.filter((s) => s.target === 'slide').length, 0);
+
+  const rf1 = run('1 / (2 * pi)');
+  assert.equal(rf1.supported, true);
+  assert.deepEqual(rf1.scales, ['D', 'CIF']);
+  assert.equal(rf1.readScale, 'CIF');
+  close(rf1.result, 1 / (2 * Math.PI), '1 / (2 * pi) result');
+  close(rf1.reading, 1 / (2 * Math.PI), '1 / (2 * pi) reading');
+
+  const rf2 = run('1 / (pi * 2)');
+  assert.equal(rf2.supported, true);
+  assert.deepEqual(rf2.scales, ['D', 'CIF']);
+  close(rf2.reading, 1 / (2 * Math.PI), '1 / (pi * 2) reading');
+});
+
+test('back-face A/B/D plans handle a * b^2 and sqrt(a * b)', () => {
+  const area = run('pi * 3 ^ 2');
+  assert.equal(area.supported, true);
+  assert.deepEqual(area.scales, ['D', 'B', 'A']);
+  assert.equal(area.readScale, 'A');
+  close(area.result, Math.PI * 9, 'pi * 3 ^ 2 result');
+  close(area.reading, Math.PI * 9, 'pi * 3 ^ 2 reading');
+
+  const sqMul = run('3 ^ 2 * 5');
+  assert.equal(sqMul.supported, true);
+  assert.deepEqual(sqMul.scales, ['D', 'B', 'A']);
+  close(sqMul.reading, 45, '3 ^ 2 * 5 reading');
+
+  const rootProd = run('sqrt(2 * 8)');
+  assert.equal(rootProd.supported, true);
+  assert.deepEqual(rootProd.scales, ['A', 'B', 'D']);
+  assert.equal(rootProd.readScale, 'D');
+  close(rootProd.result, 4, 'sqrt(2 * 8) result');
+  close(rootProd.reading, 4, 'sqrt(2 * 8) reading');
+});
+
+test('chained multiplication and division choreograph multi-step runs with C/CI/CF/CIF/DF', () => {
+  const cases = [
+    ['2 * 3 * 4', 24],
+    ['7 * 4 / 3', (7 * 4) / 3],
+    ['8 * 6 / 2', 24],
+    ['2 * 3 * 1.2', 7.2],
+    ['24 / (3 * 4)', 2],
+    ['12 / (5 * 6)', 0.4],
+    ['2 * 3 * 4 / 5', 4.8],
+    ['100 / 4 / 5', 5],
+  ];
+  for (const [expr, expected] of cases) {
+    const p = run(expr);
+    assert.equal(p.supported, true, `${expr} supported`);
+    close(p.result, expected, `${expr} result`);
+    assert.ok(
+      Math.abs(p.reading - expected) / Math.max(1, Math.abs(expected)) < 1e-6,
+      `${expr} reading: expected ${expected}, got ${p.reading}`
+    );
+    assert.ok(p.stages.length >= 4, `${expr} has multi-step stages`);
+    assert.equal(p.stages[0].kind, 'intro', `${expr} starts with intro`);
+    assert.equal(p.stages.at(-1).kind, 'read', `${expr} ends with read`);
+    for (const step of p.steps) {
+      if (step.target === 'slide') {
+        assert.ok(Math.abs(step.to) <= RULE.axisPx + 1e-6, `${expr} slide in bounds: ${step.to}`);
+      } else {
+        assert.ok(step.to >= -1e-6 && step.to <= RULE.axisPx + 1e-6, `${expr} cursor in bounds: ${step.to}`);
+      }
+    }
+  }
+  const folded = run('8 * 6 / 2');
+  assert.ok(
+    folded.scales.includes('CF') && folded.scales.includes('DF'),
+    `8 * 6 / 2 uses CF/DF, got ${JSON.stringify(folded.scales)}`
+  );
+  const recipChain = run('24 / (3 * 4)');
+  assert.ok(
+    recipChain.scales.includes('CI'),
+    `24 / (3 * 4) uses CI, got ${JSON.stringify(recipChain.scales)}`
+  );
+});

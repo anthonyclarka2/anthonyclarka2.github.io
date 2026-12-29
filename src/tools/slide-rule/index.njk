@@ -159,10 +159,12 @@ eleventyComputed:
           from 3 to 6. Lining up the <strong>C</strong> scale's 1 with 3.7 on <strong>D</strong>
           and moving the hairline to 2.5 on <strong>C</strong> adds those two lengths, landing on
           9.25 on <strong>D</strong>. Division runs the same alignment in reverse.
+          <button type="button" class="chip try-demo" data-expr="2.5 * 3.7">Try 2.5 &times; 3.7</button>
         </p>
         <p>
           Adding and subtracting numbers does not work on these scales, since shifting a
           logarithmic ruler always multiplies or divides the values beneath it.
+          <button type="button" class="chip try-demo" data-expr="2 + 3">Try 2 + 3</button>
         </p>
         <p>
           The other rows pair directly against <strong>D</strong> without moving the slide.
@@ -175,6 +177,7 @@ eleventyComputed:
           <strong>DI</strong>). Reversing the lookup from <strong>D</strong> or
           <strong>DI</strong> back to <strong>S</strong>, <strong>T</strong>, or
           <strong>SRT</strong> gives inverse trig angles.
+          <button type="button" class="chip try-demo" data-expr="sin(30)">Try sin(30)</button>
         </p>
         <p>
           The six log-log scales (<strong>LL1&ndash;LL3</strong> above 1,
@@ -182,12 +185,15 @@ eleventyComputed:
           straight across from a log-log row to <strong>D</strong> gives <code>ln(x)</code> or
           <code>e^x</code>, and setting <strong>C</strong> against a log-log row evaluates
           <code>x^y</code> for positive or negative exponents in one slide move.
+          <button type="button" class="chip try-demo" data-expr="ln(20)">Try ln(20)</button>
+          <button type="button" class="chip try-demo" data-expr="2 ^ -2">Try 2 ^ -2</button>
         </p>
         <p class="caveat">
           Because <strong>C</strong> and <strong>D</strong> cover only a single decade (1 to 10),
           you track the decimal point yourself. When a product runs past 10 or a quotient drops
           below 1, align with <strong>C</strong>'s right-hand index instead and shift the decimal
           place by one.
+          <button type="button" class="chip try-demo" data-expr="8 * 9">Try 8 &times; 9</button>
         </p>
       </div>
     </section>

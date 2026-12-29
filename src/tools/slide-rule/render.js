@@ -1417,7 +1417,8 @@
       return out;
     }
 
-    if (def.kind === 'log-log' || def.kind === 'reciprocal') {
+    if (def.kind === 'log-log' || def.kind === 'reciprocal'
+      || def.kind === 'folded' || def.kind === 'folded-reciprocal') {
       let anchor = null;
       const upTo = [];
       for (const m of labelled) {
@@ -1662,7 +1663,7 @@
         if (!slideRow || !targetRow) return;
 
         const indexX = g.posOf(slideRow.scale, stage.indexValue);
-        const indexLabel = stage.indexValue === 10 ? '1' : String(stage.indexValue);
+        const indexLabel = (stage.indexValue === 10 || stage.indexValue === 100) ? '1' : String(stage.indexValue);
         const cIndexMark = {
           rowName: slideRow.name,
           x: indexX,
@@ -1753,10 +1754,11 @@
         let steps;
         if (stage.direct) {
           const tx = g.posOf(row.scale, stage.value);
+          const label = (stage.value === 10 || stage.value === 100) ? '1' : String(stage.value);
           steps = [{
             x: tx,
             v: stage.value,
-            label: String(stage.value),
+            label,
             grade: 0,
             printed: true,
             isFinal: true,

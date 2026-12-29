@@ -36,7 +36,7 @@
 
 .tutorial-overview-scroll {
   overflow-x: auto;
-  padding-block: 2.25rem;
+  padding-block: 4rem 3rem;
 }
 
 .tutorial-overview-stage {
@@ -157,8 +157,16 @@
   transform: translate(-50%, -100%);
 }
 
+.tutorial-feature[data-side='above'].is-staggered {
+  transform: translate(-50%, calc(-200% - 0.3rem));
+}
+
 .tutorial-feature[data-side='below'] {
   top: 100%;
+}
+
+.tutorial-feature[data-side='below'].is-staggered {
+  transform: translate(-50%, calc(100% + 0.3rem));
 }
 
 .tutorial-feature:has(> .tutorial-feature-name:is(:hover, :focus-visible, [aria-expanded='true'])) {
@@ -397,6 +405,16 @@
 
 :root[data-a11y-mode='accessible'] .tutorial-lesson {
   grid-template-columns: minmax(0, 1fr);
+}
+
+@media (max-width: 520px) {
+  .tutorial-overview-stage {
+    min-width: 26rem;
+  }
+  .tutorial-feature-name {
+    font-size: 0.72rem;
+    padding: 0.16rem 0.4rem;
+  }
 }
 
 @media (max-width: 420px) {

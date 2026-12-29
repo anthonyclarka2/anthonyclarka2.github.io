@@ -322,7 +322,7 @@
       svg.addEventListener('pointerdown', (event) => {
         const part = event.target.closest('[data-drag]')?.dataset.drag;
         if (!part || drag || event.button !== 0) return;
-        svg.setPointerCapture(event.pointerId);
+        if (svg.setPointerCapture) svg.setPointerCapture(event.pointerId);
         drag = {
           part,
           id: event.pointerId,
@@ -335,6 +335,15 @@
         diagram.adjust(drag.part, drag.start + at(event) - drag.origin);
         update();
       });
+      const endDrag = (event) => {
+        if (drag && event && event.pointerId !== undefined && event.pointerId !== drag.id) return;
+        if (drag && svg.releasePointerCapture) {
+          try { svg.releasePointerCapture(drag.id); } catch {}
+        }
+        drag = undefined;
+      };
+      svg.addEventListener('pointerup', endDrag);
+      svg.addEventListener('pointercancel', endDrag);
       svg.addEventListener('lostpointercapture', () => {
         drag = undefined;
       });
@@ -419,8 +428,38 @@
       };
     }
 
+    function layoutOverviewLabels(features, moves) {
+      const m = moves || {};
+      const items = features.map((feature) => {
+        const baseX = typeof feature.x === 'number' ? feature.x : feature.tip[0];
+        const offset = feature.part ? m[feature.part] || 0 : 0;
+        return {
+          id: feature.id,
+          side: feature.side,
+          x: baseX + offset,
+          staggered: false,
+        };
+      });
+      for (const side of ['above', 'below']) {
+        const group = items
+          .filter((item) => item.side === side)
+          .sort((a, b) => a.x - b.x);
+        let lastBaseX = -Infinity;
+        for (const item of group) {
+          if (item.x - lastBaseX < 115) {
+            item.staggered = true;
+          } else {
+            item.staggered = false;
+            lastBaseX = item.x;
+          }
+        }
+      }
+      return items;
+    }
+
     function connectOverview(overview) {
       const svg = overview.querySelector('svg');
+      const scrollEl = overview.querySelector('.tutorial-overview-scroll');
       const list = overview.querySelector('.tutorial-feature-list');
       const panel = overview.querySelector('.tutorial-feature-panel');
       const controls = overview.querySelector('.tutorial-controls');
@@ -434,6 +473,7 @@
             feature,
             button,
             id: feature.dataset.feature,
+            side: feature.dataset.side,
             paragraph: overview.querySelector(
               `#${button.getAttribute('aria-controls')}`
             ),
@@ -448,9 +488,12 @@
       );
 
       function render() {
+        const layouts = layoutOverviewLabels(entries, moves);
+        const byId = new Map(layouts.map((item) => [item.id, item]));
         for (const entry of entries) {
-          const offset = entry.part ? moves[entry.part] : 0;
-          entry.feature.style.left = `${((entry.x + offset) / width) * 100}%`;
+          const layout = byId.get(entry.id);
+          entry.feature.style.left = `${(layout.x / width) * 100}%`;
+          entry.feature.classList.toggle('is-staggered', layout.staggered);
           const open =
             entry.pinned ||
             (!entry.dismissed && (entry.hover || entry.focus));
@@ -506,6 +549,18 @@
         range.addEventListener('input', () => {
           moves[range.name] = range.valueAsNumber;
           render();
+          if (scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth) {
+            const target = entries.find((entry) => entry.id === range.name);
+            if (target) {
+              const targetPx =
+                ((target.x + moves[range.name]) / width) * scrollEl.scrollWidth;
+              scrollEl.scrollLeft = clamp(
+                targetPx - scrollEl.clientWidth / 2,
+                0,
+                scrollEl.scrollWidth - scrollEl.clientWidth
+              );
+            }
+          }
         });
       }
 
@@ -517,7 +572,7 @@
       svg.addEventListener('pointerdown', (event) => {
         const part = event.target.closest('[data-drag]')?.dataset.drag;
         if (!part || drag || event.button !== 0) return;
-        svg.setPointerCapture(event.pointerId);
+        if (svg.setPointerCapture) svg.setPointerCapture(event.pointerId);
         drag = {
           part,
           id: event.pointerId,
@@ -533,6 +588,15 @@
         );
         render();
       });
+      const endDrag = (event) => {
+        if (drag && event && event.pointerId !== undefined && event.pointerId !== drag.id) return;
+        if (drag && svg.releasePointerCapture) {
+          try { svg.releasePointerCapture(drag.id); } catch {}
+        }
+        drag = undefined;
+      };
+      svg.addEventListener('pointerup', endDrag);
+      svg.addEventListener('pointercancel', endDrag);
       svg.addEventListener('lostpointercapture', () => {
         drag = undefined;
       });
@@ -545,6 +609,7 @@
     return {
       createDiagram,
       createPartsDiagram,
+      layoutOverviewLabels,
       connect,
       connectOverview,
       names: Object.keys(diagrams),

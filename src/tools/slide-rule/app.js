@@ -58,6 +58,8 @@
   let curFocusY = 0;
   let curFocusOn = false;
   let manualDrag = null;
+  let userScrolled = false;
+  let autoScrolling = false;
 
   /**
    * Zoom, as the camera takes it: the camera computes `window.width =
@@ -539,6 +541,7 @@
   }
 
   function scrollToFocus(cursorAxisX) {
+    if (userScrolled) return;
     const wrap = svg.parentElement;
     if (!wrap || !svg.clientWidth || wrap.clientWidth >= svg.clientWidth) return;
     const vw = viewWindow();
@@ -546,7 +549,9 @@
     const focusFrac = (cursorAxisX - vw.x) / vw.w;
     const cursorPx = focusFrac * svg.clientWidth;
     const maxScroll = Math.max(0, svg.clientWidth - wrap.clientWidth);
+    autoScrolling = true;
     wrap.scrollLeft = Math.max(0, Math.min(maxScroll, cursorPx - wrap.clientWidth / 2));
+    requestAnimationFrame(() => { autoScrolling = false; });
   }
 
   function updateLiveReadout(slideX, cursorX) {
@@ -733,6 +738,7 @@
   function play() {
     if (!beatTimeline || !beatTimeline.totalSteps) return;
     stop();
+    userScrolled = false;
     playing = true;
     $('play').textContent = 'Pause';
     // A zero duration timeline (reduced motion) still needs to settle, so jump to
@@ -760,21 +766,27 @@
     markStep(st.activeMajor, stepIdx);
   }
 
-  function stepBy(n) {
+  function jumpToStep(idx) {
     if (!beatTimeline || !beatTimeline.totalSteps) return;
     const totalMs = beatTimeline.motionTotalMs;
-    const ms = currentMs();
-    const cur = beatTimeline.stepIndexAt(ms);
-    const next = Math.max(0, Math.min(beatTimeline.totalSteps, cur + n));
-    const targetMs = beatTimeline.stepTimes[next];
+    const clamped = Math.max(0, Math.min(beatTimeline.totalSteps, idx));
+    const targetMs = beatTimeline.stepTimes[clamped];
+    userScrolled = false;
     goTo(targetMs);
     $('scrub').value = String(totalMs > 0 ? Math.round((targetMs / totalMs) * 1000) : 1000);
+  }
+
+  function stepBy(n) {
+    if (!beatTimeline || !beatTimeline.totalSteps) return;
+    const cur = beatTimeline.stepIndexAt(currentMs());
+    jumpToStep(cur + n);
   }
 
   /* ------------------------------------------------------------------ update */
 
   function update() {
     stop();
+    userScrolled = false;
     const text = expr.value;
     $('parse-note').textContent = '';
     // A face picked to have a look round does not govern the next calculation:
@@ -1062,7 +1074,29 @@
   svg.addEventListener('pointercancel', endManualDrag);
 
   if (svg.parentElement) {
-    svg.parentElement.addEventListener('scroll', syncLegendsVisibility);
+    const wrap = svg.parentElement;
+    wrap.addEventListener('scroll', () => {
+      if (!autoScrolling && playing) userScrolled = true;
+      syncLegendsVisibility();
+    });
+    wrap.addEventListener('wheel', () => {
+      if (playing) userScrolled = true;
+    }, { passive: true });
+    wrap.addEventListener('touchmove', () => {
+      if (playing) userScrolled = true;
+    }, { passive: true });
+  }
+
+  for (const btn of document.querySelectorAll('[data-expr]')) {
+    btn.addEventListener('click', () => {
+      expr.value = btn.dataset.expr;
+      update();
+      const panel = $('rule-panel');
+      if (panel && panel.scrollIntoView) {
+        panel.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'nearest' });
+      }
+      if (current && current.supported && !reduced) play();
+    });
   }
 
   expr.addEventListener('input', update);
@@ -1078,6 +1112,7 @@
     }
   });
   $('replay').addEventListener('click', () => {
+    userScrolled = false;
     $('scrub').value = '0';
     goTo(0);
     play();
@@ -1097,6 +1132,7 @@
       e.preventDefault();
       return;
     }
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (t && (t === expr || t.tagName === 'INPUT' || t.tagName === 'BUTTON'
       || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA'
       || t.getAttribute('role') === 'button')) {
@@ -1105,6 +1141,15 @@
     if (e.key === 'ArrowRight') { stepBy(1); e.preventDefault(); }
     else if (e.key === 'ArrowLeft') { stepBy(-1); e.preventDefault(); }
     else if (e.key === ' ') { $('play').click(); e.preventDefault(); }
+    else if (e.key === 'Home') { jumpToStep(0); e.preventDefault(); }
+    else if (e.key === 'End' && beatTimeline) { jumpToStep(beatTimeline.totalSteps); e.preventDefault(); }
+    else if (/^[0-9]$/.test(e.key) && beatTimeline && beatTimeline.totalSteps) {
+      const d = Number(e.key);
+      const n = beatTimeline.totalSteps;
+      const idx = d === 0 ? 0 : (n <= 9 ? Math.min(d, n) : Math.round((d / 9) * n));
+      jumpToStep(idx);
+      e.preventDefault();
+    }
   });
 
   for (const chip of document.querySelectorAll('[data-face]')) {

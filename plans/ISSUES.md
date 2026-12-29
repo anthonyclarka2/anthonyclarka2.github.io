@@ -431,37 +431,21 @@ Structural facts the walk has established, which the code now carries:
 - `S` and `T` render side-by-side complement pairs (`pairs`, red complement left,
   black primary angle right), and 9 rows render end-of-row range captions (`caption`).
 
-**Next session, in this order.**
+**Follow-up items resolved.**
 
-1. **Debug the zoom and the animation across steps.** The main view is a fixed
-   `DETAIL_PX_PER_UNIT` of 1.25 and so is 2532px wide against a panel of about
-   880, which is deliberate — it overflows and scrolls. What is not settled is
-   whether the container should scroll to follow the camera's focus
-   automatically or stay where the reader put it.
+1. **Zoom and manual scroll across steps.** `scrollToFocus()` now yields to
+   manual horizontal scrolling (`userScrolled`) during playback and resets on
+   explicit navigation (`Play`, `Replay`, `Step`, `0–9`, `Home`, `End`, or a
+   new expression).
 
-2. **The slide's ends.** The bar now travels up to its own length, which is what
-   dividing by a value below one takes, so it is clipped to the body of the rule
-   rather than allowed to hang past the end caps. Worth a look in the browser at
-   the extremes of travel.
+2. **The slide's ends.** The slide bar is clipped to the rule body at extreme
+   travel (`stock-clip-*`). Verified in a browser with `1 / 0.0004` and
+   chained operations.
 
-3. **Cursor glass height on the back face & `SRT`/LL choreography in `plan.js`.**
-   `drawCursor` currently sizes the glass margin from `band.height * 0.75`, which
-   leaves `LL01` above the glass on the 11-row back face. Also `plan.js` does
-   not yet animate `SRT` small-angle trig or log-log `e^x` / `y^x` operations.
+3. **Cursor glass height on the back face & full-scale choreography.**
+   `drawCursor` spans `ruleHeight - 4`, covering `LL01` on the 11-row back
+   face. `plan.js` choreographs `SRT`, `LL*`, `DF`, `CF`, `CIF`, `CI`, `B`,
+   and chained multi-factor `*`/`/` expressions.
 
-**Worth re-measuring rather than trusting.** Everything about layout was checked
-in a real browser because the DOM stub cannot see any of it. The figures recorded
-here — the 2532x329 main view, the 983x128 overview, the 94-unit cursor glass —
-were measured at one window width.
-
----
-
-## Suggested order of work
-
-1. **Zoom and scroll** across steps.
-2. **Slide ends** at extreme travel.
-3. **Cursor glass height** on the back face and **`SRT`/LL choreography** in `plan.js`.
-
-Everything above needs a browser check as well as a green suite. The row order,
-the band, the seams and the midline are all layout, and the DOM stub cannot see
-any of them.
+Everything above is covered by `npm run build && npm test` and live browser
+checks.
