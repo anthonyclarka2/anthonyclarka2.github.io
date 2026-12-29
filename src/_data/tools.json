@@ -156,7 +156,7 @@
       {
         "section": "Rule & Display Modes",
         "items": [
-          "Front and Back face toggle across all 22 duplex scales",
+          "Front and Back face toggle across all 21 duplex scale rows",
           "Guided steps, Log distance X-Ray, 3x Loupe, Bench Challenge, and direct slide/cursor pointer dragging"
         ]
       }

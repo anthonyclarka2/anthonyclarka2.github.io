@@ -14,6 +14,9 @@
       root.SlideRuleRender
     );
     document.querySelectorAll('[data-diagram]').forEach(tutorial.connect);
+    document
+      .querySelectorAll('[data-feature-overview]')
+      .forEach(tutorial.connectOverview);
   }
 })(
   globalThis,
@@ -96,6 +99,7 @@
     };
     const format = (value) => Number(value.toPrecision(4));
     const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+    const partLimits = { slide: [-120, 180], cursor: [-150, 355] };
     const x = (position) => Number(position.toFixed(2));
 
     function createDiagram(name) {
@@ -318,7 +322,7 @@
       svg.addEventListener('pointerdown', (event) => {
         const part = event.target.closest('[data-drag]')?.dataset.drag;
         if (!part || drag || event.button !== 0) return;
-        svg.setPointerCapture(event.pointerId);
+        if (svg.setPointerCapture) svg.setPointerCapture(event.pointerId);
         drag = {
           part,
           id: event.pointerId,
@@ -331,6 +335,15 @@
         diagram.adjust(drag.part, drag.start + at(event) - drag.origin);
         update();
       });
+      const endDrag = (event) => {
+        if (drag && event && event.pointerId !== undefined && event.pointerId !== drag.id) return;
+        if (drag && svg.releasePointerCapture) {
+          try { svg.releasePointerCapture(drag.id); } catch {}
+        }
+        drag = undefined;
+      };
+      svg.addEventListener('pointerup', endDrag);
+      svg.addEventListener('pointercancel', endDrag);
       svg.addEventListener('lostpointercapture', () => {
         drag = undefined;
       });
@@ -339,6 +352,267 @@
       controls.hidden = false;
     }
 
-    return { createDiagram, connect, names: Object.keys(diagrams) };
+    function createPartsDiagram() {
+      const width = 1000;
+      const height = 200;
+      const at = (value) =>
+        Number((240 + 520 * Math.log10(value)).toFixed(2));
+      const labelled = [1, 1.2, 2, 3, 4, 5, 6, 7, 8, 10];
+      const marks = [1, 1.2, 1.4, 1.6, 1.8, 2, 2.5, 3, 3.5, 4, 4.5, 5, 6, 7, 8, 9, 10];
+      const home = at(2);
+      const geometry = {
+        stockTop: 26,
+        slideTop: 54,
+        slideBottom: 114,
+        lowerBottom: 166,
+        glassTop: 16,
+        glassBottom: 176,
+      };
+      const features = [
+        { id: 'stock', side: 'above', tip: [150, geometry.stockTop] },
+        { id: 'cursor', side: 'above', tip: [home - 18, geometry.glassTop], part: 'cursor' },
+        { id: 'slide', side: 'above', tip: [600, geometry.slideTop], part: 'slide' },
+        { id: 'index', side: 'above', tip: [at(10), geometry.slideTop], part: 'slide' },
+        { id: 'hairline', side: 'below', tip: [home, geometry.glassBottom], part: 'cursor' },
+        { id: 'scales', side: 'below', tip: [880, geometry.lowerBottom] },
+      ];
+      const arrow = ({ side, tip: [x, y] }) => {
+        const base = side === 'above' ? 3 : height - 3;
+        return `<path class="tutorial-overview-arrow" d="M${x} ${base}V${y}"/>`;
+      };
+      const arrows = (match) => features.filter(match).map(arrow).join('');
+      const ticks = (base, direction) =>
+        marks
+          .map((value) => {
+            const size = labelled.includes(value) ? 10 : 5;
+            return `M${at(value)} ${base}v${direction * size}`;
+          })
+          .join('');
+      const numerals = (baseline) =>
+        labelled
+          .map(
+            (value) =>
+              `<text class="tutorial-overview-numeral" x="${at(value)}" y="${baseline}" text-anchor="middle">${value === 10 ? 1 : value}</text>`
+          )
+          .join('');
+      const slideLeft = at(1) - 18;
+      const slideRight = at(10) + 18;
+      const content = [
+        '<defs><marker id="tutorial-overview-arrow-head" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0 6 3 0 6z"/></marker></defs>',
+        `<rect class="tutorial-overview-stock" data-highlight="stock" x="80" y="${geometry.stockTop}" width="840" height="24" rx="3"/>`,
+        `<rect class="tutorial-overview-stock" data-highlight="stock" x="80" y="118" width="840" height="${geometry.lowerBottom - 118}" rx="3"/>`,
+        `<g data-highlight="scales"><path class="tutorial-overview-ticks" d="${ticks(124, 1)}"/>${numerals(156)}</g>`,
+        '<text class="tutorial-overview-letter" x="62" y="96" text-anchor="end">C</text>',
+        '<text class="tutorial-overview-letter" x="62" y="156" text-anchor="end">D</text>',
+        '<g data-drag="slide">',
+        `<rect class="tutorial-overview-slide" data-highlight="slide" x="${slideLeft}" y="${geometry.slideTop}" width="${slideRight - slideLeft}" height="${geometry.slideBottom - geometry.slideTop}" rx="3"/>`,
+        `<g data-highlight="scales"><path class="tutorial-overview-ticks" d="${ticks(108, -1)}"/>${numerals(92)}</g>`,
+        `<path class="tutorial-overview-index-mark" data-highlight="index" d="M${at(10)} 108V98"/>`,
+        arrows((feature) => feature.part === 'slide'),
+        '</g>',
+        '<g data-drag="cursor">',
+        `<rect class="tutorial-overview-cursor" data-highlight="cursor" x="${home - 26}" y="${geometry.glassTop}" width="52" height="${geometry.glassBottom - geometry.glassTop}" rx="4"/>`,
+        `<path class="tutorial-overview-hairline" data-highlight="hairline" d="M${home} ${geometry.glassTop}V${geometry.glassBottom}"/>`,
+        arrows((feature) => feature.part === 'cursor'),
+        '</g>',
+        arrows((feature) => !feature.part),
+      ].join('');
+      return {
+        viewBox: `0 0 ${width} ${height}`,
+        width,
+        height,
+        content,
+        features,
+        geometry,
+        limits: partLimits,
+      };
+    }
+
+    function layoutOverviewLabels(features, moves) {
+      const m = moves || {};
+      const items = features.map((feature) => {
+        const baseX = typeof feature.x === 'number' ? feature.x : feature.tip[0];
+        const offset = feature.part ? m[feature.part] || 0 : 0;
+        return {
+          id: feature.id,
+          side: feature.side,
+          x: baseX + offset,
+          staggered: false,
+        };
+      });
+      for (const side of ['above', 'below']) {
+        const group = items
+          .filter((item) => item.side === side)
+          .sort((a, b) => a.x - b.x);
+        let lastBaseX = -Infinity;
+        for (const item of group) {
+          if (item.x - lastBaseX < 115) {
+            item.staggered = true;
+          } else {
+            item.staggered = false;
+            lastBaseX = item.x;
+          }
+        }
+      }
+      return items;
+    }
+
+    function connectOverview(overview) {
+      const svg = overview.querySelector('svg');
+      const scrollEl = overview.querySelector('.tutorial-overview-scroll');
+      const list = overview.querySelector('.tutorial-feature-list');
+      const panel = overview.querySelector('.tutorial-feature-panel');
+      const controls = overview.querySelector('.tutorial-controls');
+      const ranges = [...controls.querySelectorAll('input[type="range"]')];
+      const { width } = svg.viewBox.baseVal;
+      const moves = { slide: 0, cursor: 0 };
+      const entries = [...list.querySelectorAll('.tutorial-feature')].map(
+        (feature) => {
+          const button = feature.querySelector('.tutorial-feature-name');
+          return {
+            feature,
+            button,
+            id: feature.dataset.feature,
+            side: feature.dataset.side,
+            paragraph: overview.querySelector(
+              `#${button.getAttribute('aria-controls')}`
+            ),
+            part: feature.dataset.part,
+            x: Number(feature.dataset.x),
+            hover: false,
+            focus: false,
+            pinned: false,
+            dismissed: false,
+          };
+        }
+      );
+
+      function render() {
+        const layouts = layoutOverviewLabels(entries, moves);
+        const byId = new Map(layouts.map((item) => [item.id, item]));
+        for (const entry of entries) {
+          const layout = byId.get(entry.id);
+          entry.feature.style.left = `${(layout.x / width) * 100}%`;
+          entry.feature.classList.toggle('is-staggered', layout.staggered);
+          const open =
+            entry.pinned ||
+            (!entry.dismissed && (entry.hover || entry.focus));
+          entry.button.setAttribute('aria-expanded', String(open));
+          entry.paragraph.hidden = !open;
+          for (const target of svg.querySelectorAll(
+            `[data-highlight~="${entry.id}"]`
+          )) {
+            target.classList.toggle('is-glowing', open);
+          }
+        }
+        panel.hidden = entries.every((entry) => entry.paragraph.hidden);
+        for (const part of Object.keys(moves)) {
+          svg
+            .querySelector(`[data-drag="${part}"]`)
+            .setAttribute('transform', `translate(${moves[part]} 0)`);
+        }
+        for (const range of ranges) range.value = moves[range.name];
+      }
+
+      for (const entry of entries) {
+        entry.button.addEventListener('pointerenter', (event) => {
+          if (event.pointerType === 'touch') return;
+          entry.hover = true;
+          entry.dismissed = false;
+          render();
+        });
+        entry.button.addEventListener('pointerleave', (event) => {
+          if (event.pointerType === 'touch') return;
+          entry.hover = false;
+          render();
+        });
+        entry.button.addEventListener('focus', () => {
+          entry.focus = true;
+          entry.dismissed = false;
+          render();
+        });
+        entry.button.addEventListener('blur', () => {
+          entry.focus = false;
+          render();
+        });
+        entry.button.addEventListener('click', () => {
+          entry.pinned = !entry.pinned;
+          entry.dismissed = !entry.pinned;
+          render();
+        });
+      }
+
+      for (const range of ranges) {
+        const [min, max] = partLimits[range.name];
+        range.min = String(min);
+        range.max = String(max);
+        range.addEventListener('input', () => {
+          moves[range.name] = range.valueAsNumber;
+          render();
+          if (scrollEl && scrollEl.scrollWidth > scrollEl.clientWidth) {
+            const target = entries.find((entry) => entry.id === range.name);
+            if (target) {
+              const targetPx =
+                ((target.x + moves[range.name]) / width) * scrollEl.scrollWidth;
+              scrollEl.scrollLeft = clamp(
+                targetPx - scrollEl.clientWidth / 2,
+                0,
+                scrollEl.scrollWidth - scrollEl.clientWidth
+              );
+            }
+          }
+        });
+      }
+
+      const at = (event) =>
+        new DOMPoint(event.clientX, event.clientY).matrixTransform(
+          svg.getScreenCTM().inverse()
+        ).x;
+      let drag;
+      svg.addEventListener('pointerdown', (event) => {
+        const part = event.target.closest('[data-drag]')?.dataset.drag;
+        if (!part || drag || event.button !== 0) return;
+        if (svg.setPointerCapture) svg.setPointerCapture(event.pointerId);
+        drag = {
+          part,
+          id: event.pointerId,
+          origin: at(event),
+          start: moves[part],
+        };
+      });
+      svg.addEventListener('pointermove', (event) => {
+        if (event.pointerId !== drag?.id) return;
+        moves[drag.part] = clamp(
+          drag.start + at(event) - drag.origin,
+          ...partLimits[drag.part]
+        );
+        render();
+      });
+      const endDrag = (event) => {
+        if (drag && event && event.pointerId !== undefined && event.pointerId !== drag.id) return;
+        if (drag && svg.releasePointerCapture) {
+          try { svg.releasePointerCapture(drag.id); } catch {}
+        }
+        drag = undefined;
+      };
+      svg.addEventListener('pointerup', endDrag);
+      svg.addEventListener('pointercancel', endDrag);
+      svg.addEventListener('lostpointercapture', () => {
+        drag = undefined;
+      });
+
+      render();
+      list.hidden = false;
+      controls.hidden = false;
+    }
+
+    return {
+      createDiagram,
+      createPartsDiagram,
+      layoutOverviewLabels,
+      connect,
+      connectOverview,
+      names: Object.keys(diagrams),
+    };
   }
 );

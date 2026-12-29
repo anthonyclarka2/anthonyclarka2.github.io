@@ -1745,3 +1745,37 @@ test('drawLegends, highlightLegends, xray, and filterBeats work across modes', (
   assert.equal(directBeats.length, 4);
   assert.deepEqual(directBeats.map((b) => b.major), [0, 1, 2, 3]);
 });
+
+test('buildBeats produces finite positions for DF, CF, CIF, CI, B, and chained expressions', () => {
+  const cases = [
+    ['5 * pi', 'front'],
+    ['20 / pi', 'front'],
+    ['1 / 4', 'front'],
+    ['1 / (2 * pi)', 'front'],
+    ['pi * 3 ^ 2', 'back'],
+    ['sqrt(2 * 8)', 'back'],
+    ['2 * 3 * 4', 'front'],
+    ['8 * 6 / 2', 'front'],
+    ['24 / (3 * 4)', 'front'],
+  ];
+  for (const [expr, face] of cases) {
+    const p = plan(expr, RULE);
+    assert.equal(p.supported, true, `${expr} supported`);
+    const rows = rule669.layout(face);
+    const beats = render.buildBeats(p, g, rows);
+    assert.ok(beats.length >= 3, `${expr} builds beats`);
+    for (const b of beats) {
+      assert.ok(Number.isFinite(b.slide), `${expr} finite slide`);
+      assert.ok(Number.isFinite(b.cursor), `${expr} finite cursor`);
+      assert.ok(Number.isFinite(b.focusX), `${expr} finite focusX`);
+      assert.ok(Number.isFinite(b.focusY), `${expr} finite focusY`);
+    }
+    const lastStage = p.stages.at(-1);
+    assert.equal(lastStage.kind, 'read');
+    assert.equal(beats.at(-1).answerScale, p.readScale, `${expr} ends on readScale ${p.readScale}`);
+    assert.ok(
+      Math.abs(lastStage.reading - p.result) / Math.max(1, Math.abs(p.result)) < 1e-6,
+      `${expr} reading matches result`
+    );
+  }
+});

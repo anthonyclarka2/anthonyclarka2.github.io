@@ -87,6 +87,53 @@
     return node.kind === 'binary' || node.kind === 'call';
   }
 
+  function isPiNode(node) {
+    if (!node || node.kind !== 'number') return false;
+    const t = String(node.text || '').toLowerCase();
+    return t === 'pi' || t === 'π';
+  }
+
+  function isOneNode(node) {
+    return !!(node && node.kind === 'number' && Math.abs(node.value - 1) < 1e-12);
+  }
+
+  function isSquareNode(node) {
+    return !!(node && node.kind === 'binary' && node.operator === '^'
+      && node.right && node.right.kind === 'number'
+      && Math.abs(node.right.value - 2) < 1e-12);
+  }
+
+  function onFoldedDecade(value) {
+    const abs = Math.abs(value);
+    if (!Number.isFinite(abs) || abs <= 0) return { value: abs, shift: 0 };
+    const shift = Math.floor(Math.log10(abs / Math.PI) + 1e-12);
+    return { value: abs / Math.pow(10, shift), shift };
+  }
+
+  function onFoldedRecipDecade(value) {
+    const abs = Math.abs(value);
+    if (!Number.isFinite(abs) || abs <= 0) return { value: abs, shift: 0 };
+    const shift = Math.floor(Math.log10(abs * Math.PI) + 1e-12);
+    return { value: abs / Math.pow(10, shift), shift };
+  }
+
+  function onTwoDecade(value) {
+    const abs = Math.abs(value);
+    if (!Number.isFinite(abs) || abs <= 0) return { value: abs, shift: 0 };
+    const shift = 2 * Math.floor(Math.log10(abs) / 2 + 1e-12);
+    return { value: abs / Math.pow(10, shift), shift };
+  }
+
+  function collectMulDiv(node, nums, dens, inverted) {
+    if (node.kind === 'binary' && (node.operator === '*' || node.operator === '/')) {
+      collectMulDiv(node.left, nums, dens, inverted);
+      collectMulDiv(node.right, nums, dens, node.operator === '/' ? !inverted : inverted);
+      return;
+    }
+    const target = inverted ? dens : nums;
+    target.push({ node, value: evaluate(node) });
+  }
+
   const FRONT_LL = { LL02: true, LL03: true, LL2: true, LL3: true };
 
   function llScaleFor(v) {
@@ -310,6 +357,591 @@
       reading,
       // A real rule multiplies any pair of mantissas, so there is nothing here
       // that the instrument cannot do. The limit list stays empty on purpose.
+      limits: [],
+    });
+  }
+
+  /** Direct pi multiplication via D and folded DF with the slide at home. */
+  function planPiMultiply(g, factor) {
+    if (factor === 0) {
+      return unsupported([
+        'Zero has no graduation on a logarithmic scale (log 0 is undefined). '
+        + 'Any product with zero is 0.',
+      ], { operation: 'multiply', result: 0 });
+    }
+    const sign = factor < 0 ? -1 : 1;
+    const nf = onDecade(factor);
+    const pos = g.posOf('D', nf.value);
+    const shown = g.read('DF', pos);
+    const reading = sign * shown * Math.pow(10, nf.shift);
+    const stages = [
+      introStage(['D', 'DF']),
+      {
+        kind: 'cursor-to',
+        scale: 'D',
+        value: nf.value,
+        fromRight: false,
+        say: `Move the cursor to ${fmt(nf.value)} on the D scale.`,
+      },
+      {
+        kind: 'read',
+        fromScale: 'D',
+        scale: 'DF',
+        value: shown,
+        reading,
+        say: 'Read the answer on the DF scale.',
+      },
+    ];
+    const notes = decadeNote([{ from: Math.abs(factor), to: nf.value }]);
+    notes.push('DF is folded at π, so multiplying by π is a direct hairline read from D to DF with the slide at home.');
+    return supported({
+      operation: 'multiply',
+      scales: ['D', 'DF'],
+      readScale: 'DF',
+      steps: [{ target: 'cursor', to: pos, say: `Read ${fmt(shown)} on DF directly above ${fmt(nf.value)} on D.` }],
+      stages,
+      log: stages.map((s) => s.say),
+      notes,
+      result: factor * Math.PI,
+      reading,
+      limits: [],
+    });
+  }
+
+  /** Direct pi division via folded DF and D with the slide at home. */
+  function planPiDivide(g, dividend) {
+    if (dividend === 0) {
+      return unsupported([
+        'Zero has no graduation on a logarithmic scale (log 0 is undefined). '
+        + 'Zero divided by any nonzero number is 0.',
+      ], { operation: 'divide', result: 0 });
+    }
+    const sign = dividend < 0 ? -1 : 1;
+    const nf = onFoldedDecade(dividend);
+    const pos = g.posOf('DF', nf.value);
+    const shown = g.read('D', pos);
+    const reading = sign * shown * Math.pow(10, nf.shift);
+    const stages = [
+      introStage(['DF', 'D']),
+      {
+        kind: 'cursor-to',
+        scale: 'DF',
+        value: nf.value,
+        fromRight: false,
+        say: `Move the cursor to ${fmt(nf.value)} on the DF scale.`,
+      },
+      {
+        kind: 'read',
+        fromScale: 'DF',
+        scale: 'D',
+        value: shown,
+        reading,
+        say: 'Read the answer on the D scale.',
+      },
+    ];
+    const notes = decadeNote([{ from: Math.abs(dividend), to: nf.value }]);
+    notes.push('DF is folded at π, so dividing by π reads directly from DF down to D with the slide at home.');
+    return supported({
+      operation: 'divide',
+      scales: ['DF', 'D'],
+      readScale: 'D',
+      steps: [{ target: 'cursor', to: pos, say: `Read ${fmt(shown)} on D directly under ${fmt(nf.value)} on DF.` }],
+      stages,
+      log: stages.map((s) => s.say),
+      notes,
+      result: dividend / Math.PI,
+      reading,
+      limits: [],
+    });
+  }
+
+  /** Direct reciprocal 1 / x via D and CI with the slide at home. */
+  function planReciprocal(g, denom) {
+    if (denom === 0) {
+      return unsupported(['Division by zero is undefined.'], { operation: 'divide' });
+    }
+    const sign = denom < 0 ? -1 : 1;
+    const nd = onDecade(denom);
+    const pos = g.posOf('D', nd.value);
+    const shown = g.read('CI', pos);
+    const decades = -nd.shift - 1;
+    const reading = sign * shown * Math.pow(10, decades);
+    const stages = [
+      introStage(['D', 'CI']),
+      {
+        kind: 'cursor-to',
+        scale: 'D',
+        value: nd.value,
+        fromRight: false,
+        say: `Move the cursor to ${fmt(nd.value)} on the D scale.`,
+      },
+      {
+        kind: 'read',
+        fromScale: 'D',
+        scale: 'CI',
+        value: shown,
+        reading,
+        say: 'Read the reciprocal on the CI scale.',
+      },
+    ];
+    const notes = decadeNote([{ from: Math.abs(denom), to: nd.value }]);
+    notes.push('With the slide at home, CI runs backwards against D to give reciprocals directly.');
+    return supported({
+      operation: 'divide',
+      scales: ['D', 'CI'],
+      readScale: 'CI',
+      steps: [{
+        target: 'cursor',
+        to: pos,
+        say: `Read ${fmt(shown)} on CI directly above ${fmt(nd.value)} on D`
+          + `${decades ? `, giving ${fmt(reading)}` : ''}.`,
+      }],
+      stages,
+      log: stages.map((s) => s.say),
+      notes,
+      result: 1 / denom,
+      reading,
+      limits: [],
+    });
+  }
+
+  /** Direct folded reciprocal 1 / (pi * x) via D and CIF with the slide at home. */
+  function planFoldedReciprocal(g, denom) {
+    if (denom === 0) {
+      return unsupported(['Division by zero is undefined.'], { operation: 'divide' });
+    }
+    const sign = denom < 0 ? -1 : 1;
+    const nd = onDecade(denom);
+    const pos = g.posOf('D', nd.value);
+    const shown = g.read('CIF', pos);
+    const decades = -nd.shift - 1;
+    const reading = sign * shown * Math.pow(10, decades);
+    const stages = [
+      introStage(['D', 'CIF']),
+      {
+        kind: 'cursor-to',
+        scale: 'D',
+        value: nd.value,
+        fromRight: false,
+        say: `Move the cursor to ${fmt(nd.value)} on the D scale.`,
+      },
+      {
+        kind: 'read',
+        fromScale: 'D',
+        scale: 'CIF',
+        value: shown,
+        reading,
+        say: 'Read the folded reciprocal on the CIF scale.',
+      },
+    ];
+    const notes = decadeNote([{ from: Math.abs(denom), to: nd.value }]);
+    notes.push('CIF is the reciprocal scale folded at π, reading 1 / (π × x) directly above x on D.');
+    return supported({
+      operation: 'divide',
+      scales: ['D', 'CIF'],
+      readScale: 'CIF',
+      steps: [{
+        target: 'cursor',
+        to: pos,
+        say: `Read ${fmt(shown)} on CIF directly above ${fmt(nd.value)} on D`
+          + `${decades ? `, giving ${fmt(reading)}` : ''}.`,
+      }],
+      stages,
+      log: stages.map((s) => s.say),
+      notes,
+      result: 1 / (Math.PI * denom),
+      reading,
+      limits: [],
+    });
+  }
+
+  /** Back-face multiplication a * b^2 via D, B, and A. */
+  function planTimesSquare(g, a, b) {
+    if (a === 0 || b === 0) {
+      return unsupported([
+        'Zero has no graduation on a logarithmic scale (log 0 is undefined). '
+        + 'Any product with zero is 0.',
+      ], { operation: 'multiply', result: 0 });
+    }
+    const sign = a < 0 ? -1 : 1;
+    const nb = onDecade(b);
+    const na = onTwoDecade(a);
+    const posB = g.posOf('D', nb.value);
+    const posA = g.posOf('B', na.value);
+    const straight = posB + posA;
+    const wrapped = posB - g.axisPx + posA;
+    const useWrapped = !onRule(g, straight) && onRule(g, wrapped);
+    const slideTo = useWrapped ? posB - g.axisPx : posB;
+    const cursorTo = useWrapped ? wrapped : straight;
+    const shown = g.read('A', cursorTo);
+    const decades = 2 * nb.shift + na.shift + (useWrapped ? 2 : 0);
+    const reading = sign * shown * Math.pow(10, decades);
+
+    const stages = [
+      introStage(['D', 'B', 'A']),
+      {
+        kind: 'slide-to',
+        slideScale: 'B',
+        indexValue: useWrapped ? 100 : 1,
+        targetScale: 'D',
+        targetValue: nb.value,
+        fromRight: useWrapped,
+        say: useWrapped
+          ? `Move the right-hand index of B to ${fmt(nb.value)} on the D scale.`
+          : `Move the B scale index to ${fmt(nb.value)} on the D scale.`,
+      },
+      {
+        kind: 'cursor-to',
+        scale: 'B',
+        value: na.value,
+        fromRight: useWrapped,
+        say: `Move the cursor to ${fmt(na.value)} on the B scale.`,
+      },
+      {
+        kind: 'read',
+        fromScale: 'B',
+        scale: 'A',
+        value: shown,
+        reading,
+        say: 'Read the answer on the A scale.',
+      },
+    ];
+    const notes = decadeNote([
+      { from: Math.abs(b), to: nb.value },
+      { from: Math.abs(a), to: na.value },
+    ]);
+    notes.push('Setting B against b on D squares b on A automatically, then multiplying by a on B gives a × b² in one slide move.');
+    return supported({
+      operation: 'multiply',
+      scales: ['D', 'B', 'A'],
+      readScale: 'A',
+      steps: [
+        { target: 'slide', to: slideTo, say: `Align ${useWrapped ? 'right' : 'left'} index of B with ${fmt(nb.value)} on D.` },
+        { target: 'cursor', to: cursorTo, say: `Move cursor to ${fmt(na.value)} on B and read ${fmt(reading)} on A.` },
+      ],
+      stages,
+      log: stages.map((s) => s.say),
+      notes,
+      result: a * b * b,
+      reading,
+      limits: [],
+    });
+  }
+
+  /** Back-face square root of a product sqrt(a * b) via A, B, and D. */
+  function planSqrtProduct(g, a, b) {
+    if (a === 0 || b === 0) {
+      return unsupported(['Zero has no graduation on a logarithmic scale (log 0 is undefined).'], {
+        operation: 'root', result: 0,
+      });
+    }
+    const na = onTwoDecade(a);
+    const nb = onTwoDecade(b);
+    const posA = g.posOf('A', na.value);
+    const posB = g.posOf('B', nb.value);
+    const straight = posA + posB;
+    const wrapped = posA - g.axisPx + posB;
+    const useWrapped = !onRule(g, straight) && onRule(g, wrapped);
+    const slideTo = useWrapped ? posA - g.axisPx : posA;
+    const cursorTo = useWrapped ? wrapped : straight;
+    const shown = g.read('D', cursorTo);
+    const decades = (na.shift + nb.shift + (useWrapped ? 2 : 0)) / 2;
+    const reading = shown * Math.pow(10, decades);
+
+    const stages = [
+      introStage(['A', 'B', 'D']),
+      {
+        kind: 'slide-to',
+        slideScale: 'B',
+        indexValue: useWrapped ? 100 : 1,
+        targetScale: 'A',
+        targetValue: na.value,
+        fromRight: useWrapped,
+        say: useWrapped
+          ? `Move the right-hand index of B to ${fmt(na.value)} on the A scale.`
+          : `Move the B scale index to ${fmt(na.value)} on the A scale.`,
+      },
+      {
+        kind: 'cursor-to',
+        scale: 'B',
+        value: nb.value,
+        fromRight: useWrapped,
+        say: `Move the cursor to ${fmt(nb.value)} on the B scale.`,
+      },
+      {
+        kind: 'read',
+        fromScale: 'B',
+        scale: 'D',
+        value: shown,
+        reading,
+        say: 'Read the square root on the D scale.',
+      },
+    ];
+    const notes = ['Multiplying on the two-decade A and B scales and reading straight down to D takes the square root in one move.'];
+    return supported({
+      operation: 'root',
+      scales: ['A', 'B', 'D'],
+      readScale: 'D',
+      steps: [
+        { target: 'slide', to: slideTo, say: `Align ${useWrapped ? 'right' : 'left'} index of B with ${fmt(na.value)} on A.` },
+        { target: 'cursor', to: cursorTo, say: `Move cursor to ${fmt(nb.value)} on B and read ${fmt(reading)} on D.` },
+      ],
+      stages,
+      log: stages.map((s) => s.say),
+      notes,
+      result: Math.sqrt(a * b),
+      reading,
+      limits: [],
+    });
+  }
+
+  /**
+   * Multi-step chained multiplication and division using C, D, CI, CF, CIF, and DF.
+   */
+  function planChain(g, numsIn, densIn, trueResult, hasCompoundLeaf) {
+    const nums = numsIn.slice();
+    const dens = densIn.slice();
+    const allZero = nums.some((v) => v === 0);
+    if (allZero) {
+      return unsupported([
+        'Zero has no graduation on a logarithmic scale (log 0 is undefined). '
+        + 'Any product with zero is 0.',
+      ], { operation: 'multiply', result: 0 });
+    }
+    if (dens.some((v) => v === 0)) {
+      return unsupported(['Division by zero is undefined.'], { operation: 'divide' });
+    }
+
+    let sign = 1;
+    for (let i = 0; i < nums.length; i++) {
+      if (nums[i] < 0) { sign = -sign; nums[i] = -nums[i]; }
+    }
+    for (let i = 0; i < dens.length; i++) {
+      if (dens[i] < 0) { sign = -sign; dens[i] = -dens[i]; }
+    }
+
+    const usedScales = [];
+    const markUsed = (s) => { if (!usedScales.includes(s)) usedScales.push(s); };
+    const stages = [];
+    const steps = [];
+    const notes = [];
+
+    const first = nums.length ? nums.shift() : 1;
+    const nf = onDecade(first);
+    let decades = nf.shift;
+    let cursorX = g.posOf('D', nf.value);
+    let cursorScale = 'D';
+    let slideX = 0;
+
+    markUsed('D');
+    steps.push({ target: 'cursor', to: cursorX, say: `Set the cursor on ${fmt(nf.value)} on D.` });
+    stages.push({
+      kind: 'cursor-to',
+      scale: 'D',
+      value: nf.value,
+      fromRight: false,
+      say: `Move the cursor to ${fmt(nf.value)} on the D scale.`,
+    });
+
+    while (nums.length > 0 || dens.length > 0) {
+      if (cursorScale === 'DF') {
+        const curVal = g.read('DF', cursorX);
+        const nc = onDecade(curVal);
+        decades += nc.shift;
+        cursorX = g.posOf('D', nc.value);
+        cursorScale = 'D';
+        steps.push({ target: 'cursor', to: cursorX, say: `Transfer the running value ${fmt(nc.value)} onto D.` });
+        stages.push({
+          kind: 'cursor-to',
+          scale: 'D',
+          value: nc.value,
+          fromRight: false,
+          say: `Move the cursor to ${fmt(nc.value)} on the D scale.`,
+        });
+      }
+
+      const dCur = g.read('D', cursorX);
+      if (dens.length > 0) {
+        const d = dens.shift();
+        const nd = onDecade(d);
+        decades -= nd.shift;
+        slideX = cursorX - g.posOf('C', nd.value);
+        markUsed('C');
+        steps.push({ target: 'slide', to: slideX, say: `Slide ${fmt(nd.value)} on C under the cursor.` });
+        stages.push({
+          kind: 'align-slide',
+          slideScale: 'C',
+          value: nd.value,
+          targetScale: 'D',
+          targetValue: dCur,
+          say: `Move the C scale so ${fmt(nd.value)} aligns with ${fmt(dCur)} on D.`,
+        });
+      } else {
+        const m = nums.shift();
+        const nm = onDecade(m);
+        decades += nm.shift + 1;
+        slideX = cursorX - g.posOf('CI', nm.value);
+        markUsed('CI');
+        steps.push({ target: 'slide', to: slideX, say: `Slide ${fmt(nm.value)} on CI under the cursor to multiply.` });
+        stages.push({
+          kind: 'align-slide',
+          slideScale: 'CI',
+          value: nm.value,
+          targetScale: 'D',
+          targetValue: dCur,
+          say: `Move the CI scale so ${fmt(nm.value)} aligns with ${fmt(dCur)} on D.`,
+        });
+      }
+
+      if (nums.length > 0) {
+        const m2 = nums[0];
+        const nm2 = onDecade(m2);
+        const xC = slideX + g.posOf('C', nm2.value);
+        if (onRule(g, xC)) {
+          nums.shift();
+          decades += nm2.shift;
+          cursorX = xC;
+          cursorScale = 'D';
+          markUsed('C');
+          steps.push({ target: 'cursor', to: cursorX, say: `Move the cursor to ${fmt(nm2.value)} on C.` });
+          stages.push({
+            kind: 'cursor-to',
+            scale: 'C',
+            value: nm2.value,
+            fromRight: false,
+            say: `Move the cursor to ${fmt(nm2.value)} on the C scale.`,
+          });
+        } else {
+          const mf2 = onFoldedDecade(m2);
+          const xCF = slideX + g.posOf('CF', mf2.value);
+          if (onRule(g, xCF)) {
+            nums.shift();
+            decades += mf2.shift;
+            cursorX = xCF;
+            cursorScale = 'DF';
+            markUsed('CF');
+            markUsed('DF');
+            notes.push('Used folded CF/DF scales to read the next factor without resetting the slide.');
+            steps.push({ target: 'cursor', to: cursorX, say: `Move the cursor to ${fmt(mf2.value)} on CF (reading DF).` });
+            stages.push({
+              kind: 'cursor-to',
+              scale: 'CF',
+              value: mf2.value,
+              fromRight: false,
+              say: `Move the cursor to ${fmt(mf2.value)} on the CF scale.`,
+            });
+          } else {
+            const useRight = !onRule(g, slideX) && onRule(g, slideX + g.axisPx);
+            cursorX = useRight ? slideX + g.axisPx : slideX;
+            if (useRight) decades -= 1;
+            cursorScale = 'D';
+            markUsed('C');
+            steps.push({ target: 'cursor', to: cursorX, say: `Park cursor at the ${useRight ? 'right' : 'left'} index of C.` });
+            stages.push({
+              kind: 'cursor-to',
+              scale: 'C',
+              value: useRight ? 10 : 1,
+              direct: true,
+              say: `Move the cursor to the ${useRight ? 'right-hand index (10)' : 'index (1)'} of the C scale.`,
+            });
+          }
+        }
+      } else if (dens.length > 0) {
+        const d2 = dens[0];
+        const nd2 = onDecade(d2);
+        const xCI = slideX + g.posOf('CI', nd2.value);
+        if (onRule(g, xCI)) {
+          dens.shift();
+          decades -= nd2.shift + 1;
+          cursorX = xCI;
+          cursorScale = 'D';
+          markUsed('CI');
+          steps.push({ target: 'cursor', to: cursorX, say: `Move the cursor to ${fmt(nd2.value)} on CI to divide.` });
+          stages.push({
+            kind: 'cursor-to',
+            scale: 'CI',
+            value: nd2.value,
+            fromRight: false,
+            say: `Move the cursor to ${fmt(nd2.value)} on the CI scale.`,
+          });
+        } else {
+          const df2 = onFoldedRecipDecade(d2);
+          const xCIF = slideX + g.posOf('CIF', df2.value);
+          if (onRule(g, xCIF)) {
+            dens.shift();
+            decades -= df2.shift + 1;
+            cursorX = xCIF;
+            cursorScale = 'DF';
+            markUsed('CIF');
+            markUsed('DF');
+            notes.push('Used folded CIF/DF scales to divide without resetting the slide.');
+            steps.push({ target: 'cursor', to: cursorX, say: `Move the cursor to ${fmt(df2.value)} on CIF (reading DF).` });
+            stages.push({
+              kind: 'cursor-to',
+              scale: 'CIF',
+              value: df2.value,
+              fromRight: false,
+              say: `Move the cursor to ${fmt(df2.value)} on the CIF scale.`,
+            });
+          } else {
+            const useRight = !onRule(g, slideX) && onRule(g, slideX + g.axisPx);
+            cursorX = useRight ? slideX + g.axisPx : slideX;
+            if (useRight) decades -= 1;
+            cursorScale = 'D';
+            markUsed('C');
+            steps.push({ target: 'cursor', to: cursorX, say: `Park cursor at the ${useRight ? 'right' : 'left'} index of C.` });
+            stages.push({
+              kind: 'cursor-to',
+              scale: 'C',
+              value: useRight ? 10 : 1,
+              direct: true,
+              say: `Move the cursor to the ${useRight ? 'right-hand index (10)' : 'index (1)'} of the C scale.`,
+            });
+          }
+        }
+      } else {
+        const useRight = !onRule(g, slideX) && onRule(g, slideX + g.axisPx);
+        cursorX = useRight ? slideX + g.axisPx : slideX;
+        if (useRight) decades -= 1;
+        cursorScale = 'D';
+        markUsed('C');
+        steps.push({ target: 'cursor', to: cursorX, say: `Read at the ${useRight ? 'right-hand index (10)' : 'index (1)'} of C.` });
+        stages.push({
+          kind: 'cursor-to',
+          scale: 'C',
+          value: useRight ? 10 : 1,
+          direct: true,
+          say: `Move the cursor to the ${useRight ? 'right-hand index (10)' : 'index (1)'} of the C scale.`,
+        });
+      }
+    }
+
+    const shown = g.read(cursorScale, cursorX);
+    const reading = sign * shown * Math.pow(10, decades);
+    stages.unshift(introStage(usedScales));
+    stages.push({
+      kind: 'read',
+      fromScale: cursorScale,
+      scale: cursorScale,
+      value: shown,
+      reading,
+      say: `Read the answer on the ${cursorScale} scale.`,
+    });
+
+    if (hasCompoundLeaf) {
+      notes.push('Compound sub-expression evaluated first; the animation chains the multiplications and divisions.');
+    }
+
+    return supported({
+      operation: 'multiply',
+      scales: usedScales,
+      readScale: cursorScale,
+      steps,
+      stages,
+      log: stages.map((s) => s.say),
+      notes,
+      result: trueResult,
+      reading,
       limits: [],
     });
   }
@@ -1379,6 +2011,13 @@
 
       case 'call': {
         const value = evaluate(node);
+        if (node.source === 'sqrt' && node.argument.kind === 'binary' && node.argument.operator === '*') {
+          const la = evaluate(node.argument.left);
+          const rb = evaluate(node.argument.right);
+          if (la > 0 && rb > 0) {
+            return appendCompoundNote(planSqrtProduct(g, la, rb), [node.argument.left, node.argument.right]);
+          }
+        }
         if (node.source === 'sqrt' || node.source === 'cbrt') {
           const inner = evaluate(node.argument);
           return appendCompoundNote(planPower(g, inner, node.source === 'sqrt' ? 0.5 : 1 / 3), [node.argument]);
@@ -1413,6 +2052,58 @@
           ], { operation: op, result: evaluate(node) });
         }
         if (op === '*' || op === '/') {
+          // 1 / (pi * x) or 1 / (x * pi) uses D -> CIF directly.
+          if (op === '/' && isOneNode(node.left)
+            && node.right.kind === 'binary' && node.right.operator === '*') {
+            if (isPiNode(node.right.left)) {
+              return appendCompoundNote(planFoldedReciprocal(g, evaluate(node.right.right)), [node.right.right]);
+            }
+            if (isPiNode(node.right.right)) {
+              return appendCompoundNote(planFoldedReciprocal(g, evaluate(node.right.left)), [node.right.left]);
+            }
+          }
+          // Back-face A/B/D square-product: a * b^2 or b^2 * a.
+          if (op === '*') {
+            if (isSquareNode(node.right)) {
+              return appendCompoundNote(
+                planTimesSquare(g, evaluate(node.left), evaluate(node.right.left)),
+                [node.left, node.right.left],
+              );
+            }
+            if (isSquareNode(node.left)) {
+              return appendCompoundNote(
+                planTimesSquare(g, evaluate(node.right), evaluate(node.left.left)),
+                [node.right, node.left.left],
+              );
+            }
+          }
+          // Chained multi-factor multiplication/division (3+ leaves).
+          const nums = [];
+          const dens = [];
+          collectMulDiv(node, nums, dens, false);
+          if (nums.length + dens.length >= 3) {
+            return planChain(
+              g,
+              nums.map((x) => x.value),
+              dens.map((x) => x.value),
+              evaluate(node),
+              nums.concat(dens).some((x) => isCompound(x.node)),
+            );
+          }
+          // Direct pi multiplication / division on D/DF.
+          if (op === '*' && isPiNode(node.right)) {
+            return appendCompoundNote(planPiMultiply(g, evaluate(node.left)), [node.left]);
+          }
+          if (op === '*' && isPiNode(node.left)) {
+            return appendCompoundNote(planPiMultiply(g, evaluate(node.right)), [node.right]);
+          }
+          if (op === '/' && isPiNode(node.right)) {
+            return appendCompoundNote(planPiDivide(g, evaluate(node.left)), [node.left]);
+          }
+          // Direct reciprocal 1 / x on D/CI.
+          if (op === '/' && isOneNode(node.left) && !isPiNode(node.right)) {
+            return appendCompoundNote(planReciprocal(g, evaluate(node.right)), [node.right]);
+          }
           const a = evaluate(node.left);
           const b = evaluate(node.right);
           const out = op === '*' ? planMultiply(g, a, b) : planDivide(g, a, b);

@@ -16,22 +16,22 @@ A single-page interactive web app that accepts a calculation as input and animat
 
 ## 2. Architecture & Modules
 
-All published files live under `docs/`:
+All published source files live under `src/tools/slide-rule/`:
 
 | File | Responsibility |
 | --- | --- |
-| `docs/slide-rule.html` | Wayfinder Windowed Bento shell, strict CSP, controls, SVG hosts |
-| `docs/slide-rule/theme.js` | Pre-paint `jc-theme` (`auto`/`light`/`dark`) & `jc-a11y` (`?view=accessible`) |
-| `docs/slide-rule/slide-rule.css` | Hybrid C Wayfinder theme, physical ivory/celluloid materials, glow styles |
-| `docs/slide-rule/geometry.js` | Pure 1-decade log axis & monotone scale descriptors (`posOf`, `read`) |
-| `docs/slide-rule/parser.js` | Recursive-descent parser & degree-aware evaluator (`pi`/`π`, `e`, `exp`, carets) |
-| `docs/slide-rule/plan.js` | Choreography compiler: AST → semantic `stages` + `steps` + `notes` |
-| `docs/slide-rule/tween.js` | `createBeatTimeline()` + `easeInOut` + 500ms interior beat pauses |
-| `docs/slide-rule/camera.js` | Aspect-preserving camera (`7.7:1` cap-to-cap), zoom & focus clamping |
-| `docs/slide-rule/rule669.js` | K&E 4181-3 21-row face layouts, regions, pairs, captions, `resolveFace()` |
-| `docs/slide-rule/render.js` | SVG drawing, sticky legends, X-Ray bars, `#focus-circle`, `buildBeats()`, `filterBeats()` |
-| `docs/slide-rule/challenge.js` | 5-level Bench Challenge definitions & hairline evaluator |
-| `docs/slide-rule/app.js` | DOM wiring, pointer drag, 3× loupe, URL sync, transport, mobile drawer |
+| `src/tools/slide-rule/index.njk` | Wayfinder Windowed Bento shell, strict CSP, controls, SVG hosts, Section 05 mini-demos |
+| `src/assets/theme.js` | Pre-paint `jc-theme` (`auto`/`light`/`dark`) & `jc-a11y` (`?view=accessible`) |
+| `src/tools/slide-rule/slide-rule.css` | Hybrid C Wayfinder theme, physical ivory/celluloid materials, glow styles |
+| `src/tools/slide-rule/geometry.js` | Pure 1-decade log axis & monotone scale descriptors (`posOf`, `read`) |
+| `src/tools/slide-rule/parser.js` | Recursive-descent parser & degree-aware evaluator (`pi`/`π`, `e`, `exp`, carets) |
+| `src/tools/slide-rule/plan.js` | Choreography compiler: AST → semantic `stages` + `steps` + `notes` (incl. `DF`/`CF`/`CIF`/`CI`/`B` & chains) |
+| `src/tools/slide-rule/tween.js` | `createBeatTimeline()` + `easeInOut` + 500ms interior beat pauses |
+| `src/tools/slide-rule/camera.js` | Aspect-preserving camera (`7.7:1` cap-to-cap), zoom & focus clamping |
+| `src/tools/slide-rule/rule669.js` | K&E 4181-3 21-row face layouts, regions, pairs, captions, `resolveFace()` |
+| `src/tools/slide-rule/render.js` | SVG drawing, sticky legends, X-Ray bars, `#focus-circle`, `buildBeats()`, `filterBeats()` |
+| `src/tools/slide-rule/challenge.js` | 5-level Bench Challenge definitions & hairline evaluator |
+| `src/tools/slide-rule/app.js` | DOM wiring, pointer drag, 3× loupe, URL sync, transport, shortcuts, mobile drawer |
 
 ---
 
@@ -48,8 +48,11 @@ Every row spans **one log decade** (`axisPx = 1544` rule units). See `plans/SCAL
 
 | Input | Scales | Method |
 | --- | --- | --- |
-| `a * b` | `C`, `D` | Decade-normalised mantissas; left or right `C` index to `a` on `D`, cursor to `b` on `C`, read `D` |
-| `a / b` | `C`, `D` | Cursor to `a` on `D`, align `b` on `C`, read `D` under `C` index |
+| `a * b`, `a / b` | `C`, `D` | Decade-normalised mantissas; left or right `C` index to `a` on `D`, cursor to `b` on `C`, read `D` |
+| `x * pi`, `x / pi` | `D`, `DF` | Direct hairline read across folded `DF` and `D` with the slide at home |
+| `1 / x`, `1 / (pi * x)` | `D`, `CI` / `CIF` | Direct reciprocal hairline read with the slide at home |
+| `a * b^2`, `sqrt(a * b)` | `D`, `B`, `A` | Back-face two-decade `A`/`B` paired with `D` in one slide move |
+| Chained `*` / `/` | `C`, `D`, `CI`, `CF`, `CIF`, `DF` | Multi-step chaining reusing slide settings and folded scales to avoid index resets |
 | `x^2`, `sqrt(x)` | `D`, `A` | `D` ↔ `A` (2-decade scale, even decade shift for `sqrt`) |
 | `x^3`, `cbrt(x)` | `D`, `K` | `D` ↔ `K` (3-decade scale, multiple-of-3 shift for `cbrt`, preserves sign) |
 | `x^y`, `2 ^ -2` | `LL02/LL03/LL2/LL3`, `C` | Front-face `LL` + `C` slide setting; falls back to `D` reciprocal or repeated `C/D` |
@@ -63,14 +66,14 @@ Every row spans **one log decade** (`axisPx = 1544` rule units). See `plans/SCAL
 
 ## 5. Verification
 
-Unit tests run offline in Node with zero dependencies:
+Build and unit tests run offline in Node:
 
 ```sh
-node --test tests/slide-rule/*.js
+npm run build && npm test
 ```
 
 Local preview:
 
 ```sh
-python3 -m http.server 8000 --bind 127.0.0.1 --directory docs
+npm start
 ```

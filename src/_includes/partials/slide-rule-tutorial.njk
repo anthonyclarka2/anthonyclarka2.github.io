@@ -1,32 +1,81 @@
-{{ slideRuleTutorial.intro | safe }}
-{% for lesson in slideRuleTutorial.lessons %}
-<section class="tutorial-lesson">
-  <div class="tutorial-copy">
-    {{ lesson.html | safe }}
+<section class="tutorial-overview win-card" data-feature-overview>
+  {{ slideRuleTutorial.intro | safe }}
+  <div class="tutorial-overview-copy">
+    {{ slideRuleTutorial.overview | safe }}
   </div>
   {% if interactive %}
-  <figure class="tutorial-diagram" data-diagram="{{ lesson.name }}" aria-label="{{ lesson.title }} diagram">
-    <svg viewBox="{{ lesson.drawing.viewBox }}" aria-hidden="true" focusable="false">
-      {{ lesson.drawing.content | safe }}
-    </svg>
+  <figure class="tutorial-overview-figure">
+    <div class="tutorial-overview-scroll">
+      <div class="tutorial-overview-stage">
+        <svg class="tutorial-overview-diagram" viewBox="{{ slideRuleTutorial.partsDrawing.viewBox }}" role="img" aria-labelledby="tutorial-overview-title tutorial-overview-description">
+          <title id="tutorial-overview-title">A simplified slide rule and its parts</title>
+          <desc id="tutorial-overview-description">Stock, slide, scales, cursor, hairline and index. Drag the slide or cursor to move them.</desc>
+          {{ slideRuleTutorial.partsDrawing.content | safe }}
+        </svg>
+        <ul class="tutorial-feature-list" aria-label="Slide rule parts" hidden>
+          {% for feature in slideRuleTutorial.partsDrawing.features %}
+          <li class="tutorial-feature" data-feature="{{ feature.id }}" data-side="{{ feature.side }}" data-x="{{ feature.tip[0] }}" data-part="{{ feature.part }}">
+            <button class="tutorial-feature-name" type="button" aria-controls="tutorial-feature-{{ feature.id }}" aria-expanded="false">{{ feature.label }}</button>
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+    <div class="tutorial-feature-panel" hidden>
+      {% for feature in slideRuleTutorial.partsDrawing.features %}
+      <p id="tutorial-feature-{{ feature.id }}" hidden><strong>{{ feature.label }}.</strong> {{ feature.description }}</p>
+      {% endfor %}
+    </div>
     <figcaption class="tutorial-controls" hidden>
-      <div class="tutorial-buttons">
-        <button class="ctrl-btn" type="button" data-action="previous">Previous step</button>
-        <button class="ctrl-btn" type="button" data-action="next">Next step</button>
-        <button class="ctrl-btn" type="button" data-action="reset">Reset</button>
-      </div>
-      {% if lesson.name != "tour" %}
-        {% if lesson.slide %}
-        <label>Slide <input name="slide" type="range" min="-320" max="320" step="any"></label>
-        {% endif %}
-        <label>Cursor <input name="cursor" type="range" min="0" max="320" step="any"></label>
-      {% endif %}
-      <div role="status">
-        <p class="tutorial-action" hidden></p>
-        <output aria-live="off"></output>
-      </div>
+      <label>Slide <input name="slide" type="range"></label>
+      <label>Cursor <input name="cursor" type="range"></label>
     </figcaption>
   </figure>
+  {% else %}
+  <dl class="tutorial-feature-text">
+    {% for feature in slideRuleTutorial.partsDrawing.features %}
+    <div>
+      <dt>{{ feature.label }}</dt>
+      <dd>{{ feature.description }}</dd>
+    </div>
+    {% endfor %}
+  </dl>
   {% endif %}
+</section>
+
+{% for group in slideRuleTutorial.groups %}
+<section class="tutorial-group win-card" data-group="{{ group.id }}">
+  <h2>{{ group.title }}</h2>
+  {% for lesson in group.lessons %}
+  <section class="tutorial-lesson">
+    <div class="tutorial-copy">
+      {{ lesson.html | safe }}
+    </div>
+    {% if interactive %}
+    <figure class="tutorial-diagram" data-diagram="{{ lesson.name }}" aria-label="{{ lesson.title }} diagram">
+      <svg viewBox="{{ lesson.drawing.viewBox }}" aria-hidden="true" focusable="false">
+        {{ lesson.drawing.content | safe }}
+      </svg>
+      <figcaption class="tutorial-controls" hidden>
+        <div class="tutorial-buttons">
+          <button class="ctrl-btn" type="button" data-action="previous">Previous step</button>
+          <button class="ctrl-btn" type="button" data-action="next">Next step</button>
+          <button class="ctrl-btn" type="button" data-action="reset">Reset</button>
+        </div>
+        {% if lesson.name != "tour" %}
+          {% if lesson.slide %}
+          <label>Slide <input name="slide" type="range" min="-320" max="320" step="any"></label>
+          {% endif %}
+          <label>Cursor <input name="cursor" type="range" min="0" max="320" step="any"></label>
+        {% endif %}
+        <div role="status">
+          <p class="tutorial-action" hidden></p>
+          <output aria-live="off"></output>
+        </div>
+      </figcaption>
+    </figure>
+    {% endif %}
+  </section>
+  {% endfor %}
 </section>
 {% endfor %}

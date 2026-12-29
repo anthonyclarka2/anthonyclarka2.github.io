@@ -509,14 +509,14 @@ input[type=range] {
 .scrub-ticks {
   position: relative;
   height: 9px;
-  margin: 2px 7px 0;
+  margin: 4px 7px 0;
 }
 
 .scrub-tick {
   position: absolute;
   top: 0;
   width: 2px;
-  height: 5px;
+  height: 6px;
   transform: translateX(-50%);
   border-radius: 1px;
   background: var(--muted);
@@ -528,7 +528,7 @@ input[type=range] {
 .scrub-tick::before {
   content: "";
   position: absolute;
-  inset: -6px -7px;
+  inset: -9px -11px;
 }
 
 .scrub-tick.is-major {
@@ -635,6 +635,11 @@ input[type=range] {
   color: var(--ink);
   padding: 1px 5px;
   border-radius: 3px;
+}
+
+.try-demo {
+  margin-inline-start: 0.35rem;
+  vertical-align: baseline;
 }
 
 .caveat {
