@@ -60,6 +60,7 @@ test('generated .cache/standard-site-manifest.json and _site/ HTML document link
     '/projects/getael/',
     '/projects/keytog/',
     '/projects/sothspell/',
+    '/slide-rule/',
     '/telescope-calculator/',
   ]);
 
@@ -171,12 +172,12 @@ test('syncStandardSite creates, skips unchanged, updates changed records without
   assert.equal(uploadCount, 0);
   assert.equal(putCount, 0);
 
-  // First real sync creates publication + 8 docs and uploads blobs.
+  // First real sync creates publication + 9 docs and uploads blobs.
   const firstRes = await syncStandardSite({ manifest, client, dryRun: false, repoRoot: REPO_ROOT });
   assert.equal(firstRes.publication.action, 'create');
-  assert.equal(firstRes.documents.length, 8);
-  assert.equal(putCount, 9);
-  assert.equal(uploadCount, 9);
+  assert.equal(firstRes.documents.length, 9);
+  assert.equal(putCount, 10);
+  assert.equal(uploadCount, 10);
 
   // Second sync with no changes performs zero writes or blob uploads.
   uploadCount = 0;

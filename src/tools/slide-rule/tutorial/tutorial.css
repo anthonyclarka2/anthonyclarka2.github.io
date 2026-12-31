@@ -1,0 +1,427 @@
+.tutorial {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.tutorial-overview {
+  gap: 0.75rem;
+}
+
+.tutorial-overview h1 {
+  margin-block: 0 0.25em;
+  font-size: clamp(2rem, 4vw, 3.5rem);
+  line-height: 1.12;
+}
+
+.tutorial-overview > p,
+.tutorial-overview-copy > p {
+  margin-block: 0 1.5rem;
+}
+
+.tutorial-overview-copy h2 {
+  margin-block: 0 0.35em;
+  font-size: clamp(1.3rem, 2.4vw, 1.7rem);
+}
+
+.tutorial-overview-figure {
+  position: relative;
+  min-width: 0;
+  margin: 0;
+  padding: 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--tint);
+}
+
+.tutorial-overview-scroll {
+  overflow-x: auto;
+  padding-block: 4rem 3rem;
+}
+
+.tutorial-overview-stage {
+  position: relative;
+  min-width: 30rem;
+}
+
+.tutorial-overview-diagram {
+  display: block;
+  width: 100%;
+  height: auto;
+  touch-action: pan-y;
+}
+
+.tutorial-overview-diagram [data-drag] {
+  cursor: ew-resize;
+}
+
+.tutorial-overview-stock {
+  fill: var(--paper);
+  stroke: var(--line);
+  stroke-width: 2;
+}
+
+.tutorial-overview-slide {
+  fill: var(--mat);
+  stroke: var(--line);
+  stroke-width: 2;
+}
+
+.tutorial-overview-ticks {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+
+.tutorial-overview-numeral {
+  fill: var(--ink);
+  font: 700 22px var(--mono);
+}
+
+.tutorial-overview-letter {
+  fill: var(--ink);
+  font: 700 30px var(--mono);
+}
+
+.tutorial-overview-index-mark {
+  fill: none;
+  stroke: var(--ic-apricot);
+  stroke-width: 3;
+}
+
+.tutorial-overview-diagram [data-highlight] {
+  transition: filter 0.2s ease-out;
+}
+
+.tutorial-overview-diagram .is-glowing {
+  filter: drop-shadow(0 0 3px var(--ic-apricot))
+    drop-shadow(0 0 8px var(--ic-apricot));
+}
+
+.tutorial-overview-diagram .is-glowing .tutorial-overview-ticks {
+  stroke: var(--ic-apricot);
+}
+
+.tutorial-overview-diagram .is-glowing .tutorial-overview-numeral {
+  fill: var(--ic-apricot);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tutorial-overview-diagram [data-highlight] {
+    transition: none;
+  }
+}
+
+.tutorial-overview-cursor {
+  fill: var(--ic-blue);
+  fill-opacity: 0.15;
+  stroke: var(--ic-blue);
+  stroke-width: 2.5;
+}
+
+.tutorial-overview-hairline {
+  fill: none;
+  stroke: var(--ic-apricot);
+  stroke-width: 2.5;
+}
+
+.tutorial-overview-arrow {
+  fill: none;
+  stroke: var(--ic-apricot);
+  stroke-width: 2;
+  stroke-linecap: round;
+  marker-end: url("#tutorial-overview-arrow-head");
+}
+
+#tutorial-overview-arrow-head path {
+  fill: var(--ic-apricot);
+}
+
+.tutorial-feature-list {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: none;
+}
+
+.tutorial-feature {
+  position: absolute;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.tutorial-feature[data-side='above'] {
+  top: 0;
+  transform: translate(-50%, -100%);
+}
+
+.tutorial-feature[data-side='above'].is-staggered {
+  transform: translate(-50%, calc(-200% - 0.3rem));
+}
+
+.tutorial-feature[data-side='below'] {
+  top: 100%;
+}
+
+.tutorial-feature[data-side='below'].is-staggered {
+  transform: translate(-50%, calc(100% + 0.3rem));
+}
+
+.tutorial-feature:has(> .tutorial-feature-name:is(:hover, :focus-visible, [aria-expanded='true'])) {
+  z-index: 2;
+}
+
+.tutorial-feature-name {
+  pointer-events: auto;
+  appearance: none;
+  margin: 0;
+  padding: 0.2rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 0.35rem;
+  background: var(--paper);
+  color: var(--link);
+  font: 700 0.78rem/1.2 var(--sans);
+  white-space: nowrap;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+  cursor: pointer;
+}
+
+.tutorial-feature-name:hover,
+.tutorial-feature-name[aria-expanded='true'] {
+  background: var(--tint);
+  border-color: var(--link);
+}
+
+.tutorial-feature-panel {
+  position: absolute;
+  z-index: 5;
+  top: 100%;
+  left: 0;
+  right: 0;
+  display: grid;
+  gap: 0.5rem;
+  margin-block-start: 0.5rem;
+  padding: 0.75rem 0.9rem;
+  border: 1.5px solid var(--edge);
+  border-radius: 0.5rem;
+  background: var(--paper);
+  box-shadow: 3px 3px 0 var(--shadow);
+}
+
+.tutorial-feature-panel[hidden] {
+  display: none;
+}
+
+.tutorial-feature-panel p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.tutorial-feature-text {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.tutorial-feature-text dt {
+  font-weight: 700;
+}
+
+.tutorial-feature-text dd {
+  margin-inline-start: 0;
+}
+
+.tutorial-group {
+  gap: 0;
+}
+
+.tutorial-group > h2 {
+  margin: 0;
+  font-size: clamp(1.5rem, 3vw, 2rem);
+}
+
+.tutorial-lesson {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  align-items: start;
+  gap: 1rem clamp(1rem, 3vw, 2.5rem);
+  padding-block: 1.5rem;
+  border-top: 1px solid var(--line);
+}
+
+.tutorial-copy h3 {
+  margin-block: 0 0.5em;
+  line-height: 1.25;
+}
+
+.tutorial-copy ol {
+  padding-inline-start: 1.45em;
+}
+
+.tutorial-copy li + li {
+  margin-block-start: 0.45em;
+}
+
+.tutorial-copy [aria-current='step']::marker {
+  color: var(--ic-apricot);
+  font-weight: 800;
+}
+
+.tutorial-diagram {
+  min-width: 0;
+  margin: 0;
+  padding: 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--tint);
+}
+
+.tutorial-diagram svg {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+}
+
+.tutorial-row {
+  fill: var(--ink);
+  stroke: none;
+  font: 14px var(--mono);
+}
+
+.tutorial-row path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3px;
+}
+
+.tutorial-row.is-highlighted {
+  color: var(--ic-apricot);
+  fill: var(--ic-apricot);
+  font-weight: 700;
+}
+
+.tutorial-stock {
+  fill: var(--paper);
+}
+.tutorial-slide {
+  fill: var(--mat);
+}
+
+.tutorial-scale-name {
+  paint-order: stroke;
+  stroke: var(--tint);
+  stroke-width: 4;
+  stroke-linejoin: round;
+}
+
+.tutorial-hairline {
+  color: var(--ic-apricot);
+}
+
+.tutorial-hairline rect {
+  fill: currentColor;
+  fill-opacity: 0.12;
+  stroke: currentColor;
+  stroke-opacity: 0.5;
+}
+
+.tutorial-hairline path,
+.tutorial-span {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+.tutorial-span {
+  color: var(--muted);
+  stroke-linecap: square;
+  stroke-width: 5;
+}
+
+.tutorial-span.is-highlighted {
+  color: var(--ic-apricot);
+}
+
+.tutorial-diagram:has(.tutorial-controls:not([hidden])) [data-drag] {
+  cursor: ew-resize;
+  touch-action: pan-y pinch-zoom;
+}
+
+.tutorial-controls {
+  padding: 0.35rem;
+}
+
+.tutorial-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-block-end: 0.6rem;
+}
+
+.tutorial-buttons button {
+  min-height: 2.75rem;
+}
+
+.tutorial-buttons [aria-disabled='true'] {
+  color: var(--muted);
+  cursor: default;
+}
+
+.tutorial-action {
+  margin-block: 0 0.65rem;
+}
+
+.tutorial-controls label {
+  display: grid;
+  grid-template-columns: 4em minmax(0, 1fr);
+  align-items: center;
+}
+
+.tutorial-controls input {
+  width: 100%;
+  min-height: 2.75rem;
+  margin: 0;
+  accent-color: var(--ic-apricot);
+}
+
+.tutorial-controls input:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.tutorial-controls output {
+  display: block;
+  margin-block-start: 0.4em;
+  font-weight: 600;
+}
+
+@media (max-width: 760px) {
+  .tutorial-lesson {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+:root[data-a11y-mode='accessible'] .tutorial-lesson {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (max-width: 520px) {
+  .tutorial-overview-stage {
+    min-width: 26rem;
+  }
+  .tutorial-feature-name {
+    font-size: 0.72rem;
+    padding: 0.16rem 0.4rem;
+  }
+}
+
+@media (max-width: 420px) {
+  .tutorial {
+    padding-inline: 0.5rem;
+  }
+  .tutorial-row {
+    font-size: 17px;
+  }
+}

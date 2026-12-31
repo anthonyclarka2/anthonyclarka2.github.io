@@ -1,0 +1,14 @@
+# Context: Slide Rule Tutorial and Simulator
+
+- **Instrument:** 10-inch K&E 4181-3 Log Log Duplex Decitrig (21 verified rows across Front and Back faces, 1-decade axis).
+- **Theme:** Aligned with `anthonyclarka2.github.io` Hybrid C (Wayfinder Windowed Bento) with `light-dark()`, `[data-theme]`, and Low-Vision Mode (`?view=accessible`).
+- **Beat Choreography:** Semantic `stages` in `plan.js` expand via `render.buildBeats()` into fine-grained beats (`intro` scale glow, step-by-step `countSteps`, freely moving `#focus-circle`, and progressive `readingSteps`), driven by `createBeatTimeline()` with 500ms interior pauses. `plan.js` covers `C`/`D`, `DF`/`CF`/`CIF`/`CI`/`DI`, `A`/`B`/`K`/`L`, `S`/`T`/`SRT`, `LL01..03`/`LL1..3`, and chained multi-factor `*`/`/` expressions.
+- **Polish Features Implemented (Minimal / Ideal / Lateral):** URL query sync + `Copy link`, color-coded `.scale-badge` pills in `#log`, `Guided steps` toggle (`filterBeats`), direct pointer drag on `#slide`/`#cursor` + live hairline readout, sticky `#rule-legends` gutter, `Log distance X-Ray` bars, `3× Loupe` lens, 5-level `Bench Challenge` (`challenge.js`), Section 05 `.try-demo` buttons, keyboard `0–9`/`Home`/`End` jumps, 24px scrub-tick tap targets, and manual-scroll-aware `scrollToFocus()`.
+
+## Tutorial
+
+- `/slide-rule/tutorial/` starts with a labeled slide-rule overview bento, followed by separate **Basics** and **Advanced** lesson bento sections. Part names sit above and below the drawing with short arrows; the slide and cursor are draggable and their labels move with them. Colliding labels stagger vertically (`layoutOverviewLabels` / `.is-staggered`) and mobile slider changes scroll the moved part into view. Descriptions open in a panel beneath the diagram on hover/focus and stay open when clicked/tapped until toggled again. An open label glows its part. The rule carries C and D with the first lesson's numerals.
+- The interactive page, zero-JavaScript accessible page, and Markdown companion are generated from `src/tools/slide-rule/tutorial/lessons.md`. Start from the simulator link or serve the route with `npm start`. See [tutorial brief](plans/SLIDE-RULE-TUTORIAL.md).
+- Last verified with `npm run build`, `npm test` (332 passing), and live browser checks of `/slide-rule/` and `/slide-rule/tutorial/` at desktop (`1280×800`) and mobile (`375×812`) with zero console errors or CSP violations. Physical touch-device `setPointerCapture` remains unverified.
+- Pre-existing visual notes from browser check (not introduced here): on `/slide-rule/`, `#minimap` extends `16.5px` past the right edge of its `.win-card`, and at `<=760px` the rotated `.rule-wrap` overlaps adjacent controls.
+- Remaining deferred item: deploy `dev` to `main` and add the closing "Open the simulator" link in `lessons.md` once the live URL serves HTTP 200.
