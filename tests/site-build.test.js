@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { createHash } = require('node:crypto');
 
 const { SITE_DIR } = require('./helpers/site-dir');
 const REPO_ROOT = path.resolve(__dirname, '..');
@@ -142,6 +143,29 @@ test('every accessible.html is zero-JS, semantic, and paired with index.html and
     assert.equal((html.match(/<h1[\s>]/g) || []).length, 1);
     assert.match(html, /<main[^>]*id="main-content"/);
   }
+});
+
+test('download instructions pin source, verify the shipped checksum and separate execution', () => {
+  const script = path.join(SITE_DIR, 'pq-monitor/check-pq.sh');
+  const html = fs.readFileSync(path.join(SITE_DIR, 'pq-monitor/index.html'), 'utf8');
+  for (const file of fs.readdirSync(SITE_DIR, { recursive: true })) {
+    if (!/\.(html|md|txt)$/.test(file)) continue;
+    const text = fs.readFileSync(path.join(SITE_DIR, file), 'utf8');
+    assert.doesNotMatch(text, /(?:curl|wget)[^<\n]*\|\s*(?:ba)?sh\b/i, file);
+  }
+  const hash = createHash('sha256').update(fs.readFileSync(script)).digest('hex');
+  assert.equal(fs.readFileSync('scripts/check-pq.sha256', 'utf8').trim(), hash + '  check-pq.sh');
+  assert.ok(html.includes(hash));
+  if (/^[a-f0-9]{40}$/.test(process.env.GITHUB_SHA)) {
+    for (const url of ['src/tools/pq-monitor/check-pq.sh', 'scripts/check-pq.sha256']) {
+      assert.ok(html.includes('/' + process.env.GITHUB_SHA + '/' + url));
+    }
+  }
+  assert.match(
+    html,
+    /github\.com\/anthonyclarka2\/anthonyclarka2\.github\.io\/blob\/(?:[a-f0-9]{40}|main)\/scripts\/check-pq\.sha256/
+  );
+  assert.match(html, /shasum -a 256[\s\S]*less check-pq\.sh[\s\S]*sh check-pq\.sh/);
 });
 
 test('each plain tool link identifies its own overview', () => {
