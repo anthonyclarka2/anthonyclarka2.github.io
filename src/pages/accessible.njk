@@ -34,7 +34,7 @@ eleventyComputed:
         <li>
           <a href="{{ tool.href }}">{{ tool.title }}</a>
           — {{ tool.description }}
-          (<a href="./telescope-calculator/accessible.html">Accessible overview</a>)
+          (<a href="{{ tool.href }}accessible.html" aria-label="Accessible overview for {{ tool.title }}">Accessible overview</a>)
         </li>
         {%- endfor %}
       </ul>

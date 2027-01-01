@@ -78,7 +78,7 @@ Structured per `src/tools/README.md`:
 - `src/tools/pq-monitor/accessible.njk` — uses `layout: layouts/base-accessible.njk`, `permalink: /pq-monitor/accessible.html`, rendering a zero-JS semantic report across all domains at build time.
 - `src/tools/pq-monitor/index.html.md.njk` — uses `toolMarkdown(...)`, `permalink: /pq-monitor/index.html.md`, including Markdown status summary tables.
 - `src/tools/pq-monitor/status-data.js.njk` — compiles `src/_data/pq-monitor/` into `/pq-monitor/status-data.js` at build time so interactive client JS reads one single source of truth with zero runtime `fetch()` and zero manual `status.json`/`data.js` drift.
-- `src/tools/pq-monitor/check-pq.sh` — optional read-only macOS local audit script for Domain 1 (zero network calls, zero private key reads), passed through explicitly.
+- `src/tools/pq-monitor/check-pq.sh` checks local SSH and GnuPG capabilities. Card access requires `--card`. GnuPG can start helpers and write local state. Update `scripts/check-pq.sha256` after reviewing script changes. The Pages build pins the source and checksum links to `GITHUB_SHA`.
 
 ### Eleventy and Site Integration Notes
 

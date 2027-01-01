@@ -14,7 +14,8 @@ eleventyComputed:
   plainNav:
     - href: "./index.html"
       label: "Return to visual version"
-    - href: "{{ item.data.assetPrefix }}/accessible.html"
+    - href: "/accessible.html"
+      fromRoot: true
       label: "Accessible home"
 ---
       {%- if item.data.contentType == "doc" %}

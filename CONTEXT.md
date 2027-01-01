@@ -1,14 +1,28 @@
-# Context: Slide Rule Tutorial and Simulator
+# jarvisclark.com site context
 
-- **Instrument:** 10-inch K&E 4181-3 Log Log Duplex Decitrig (21 verified rows across Front and Back faces, 1-decade axis).
-- **Theme:** Aligned with `anthonyclarka2.github.io` Hybrid C (Wayfinder Windowed Bento) with `light-dark()`, `[data-theme]`, and Low-Vision Mode (`?view=accessible`).
-- **Beat Choreography:** Semantic `stages` in `plan.js` expand via `render.buildBeats()` into fine-grained beats (`intro` scale glow, step-by-step `countSteps`, freely moving `#focus-circle`, and progressive `readingSteps`), driven by `createBeatTimeline()` with 500ms interior pauses. `plan.js` covers `C`/`D`, `DF`/`CF`/`CIF`/`CI`/`DI`, `A`/`B`/`K`/`L`, `S`/`T`/`SRT`, `LL01..03`/`LL1..3`, and chained multi-factor `*`/`/` expressions.
-- **Polish Features Implemented (Minimal / Ideal / Lateral):** URL query sync + `Copy link`, color-coded `.scale-badge` pills in `#log`, `Guided steps` toggle (`filterBeats`), direct pointer drag on `#slide`/`#cursor` + live hairline readout, sticky `#rule-legends` gutter, `Log distance X-Ray` bars, `3× Loupe` lens, 5-level `Bench Challenge` (`challenge.js`), Section 05 `.try-demo` buttons, keyboard `0–9`/`Home`/`End` jumps, 24px scrub-tick tap targets, and manual-scroll-aware `scrollToFocus()`.
+This Eleventy site publishes a portfolio, project pages, documentation, articles and three browser tools. Work from `dev` in a task worktree. `main` serves production. See the [roadmap](plans/ROADMAP.md) for delivery history.
 
-## Tutorial
+## Build and verify
 
-- `/slide-rule/tutorial/` starts with a labeled slide-rule overview bento, followed by separate **Basics** and **Advanced** lesson bento sections. Part names sit above and below the drawing with short arrows; the slide and cursor are draggable and their labels move with them. Colliding labels stagger vertically (`layoutOverviewLabels` / `.is-staggered`) and mobile slider changes scroll the moved part into view. Descriptions open in a panel beneath the diagram on hover/focus and stay open when clicked/tapped until toggled again. An open label glows its part. The rule carries C and D with the first lesson's numerals.
-- The interactive page, zero-JavaScript accessible page, and Markdown companion are generated from `src/tools/slide-rule/tutorial/lessons.md`. Start from the simulator link or serve the route with `npm start`. See [tutorial brief](plans/SLIDE-RULE-TUTORIAL.md).
-- Last verified with `npm run build`, `npm test` (332 passing), and live browser checks of `/slide-rule/` and `/slide-rule/tutorial/` at desktop (`1280×800`) and mobile (`375×812`) with zero console errors or CSP violations. Physical touch-device `setPointerCapture` remains unverified.
-- Pre-existing visual notes from browser check (not introduced here): on `/slide-rule/`, `#minimap` extends `16.5px` past the right edge of its `.win-card`, and at `<=760px` the rotated `.rule-wrap` overlaps adjacent controls.
-- Remaining deferred item: deploy `dev` to `main` and add the closing "Open the simulator" link in `lessons.md` once the live URL serves HTTP 200.
+Use Node.js 24 or later. Install the locked packages with `npm ci --ignore-scripts`. Run `npm run build && npm test` after edits. Tests read the generated site and manifest, so a stale build can hide failures.
+
+Use `npm start` for a local preview. The content security policy blocks the Eleventy reload client on plain pages and its WebSocket on visual pages. Refresh manually. Check the built files separately when investigating policy warnings.
+
+## Content and shared behavior
+
+- Edit homepage cards and contacts in `src/_data/landing.json`. Keep tool links consistent with `src/_data/tools.json`. Site identity and publication metadata live in `site.json` and `publication.json` in the same directory.
+- Author pages under `src/projects/`, `src/docs/` and `src/articles/`. Follow the [authoring guide](src/docs/site/authoring.md) for frontmatter, drafts and diagrams. Check navigation at each depth when editing `src/generated/` or `src/_includes/layouts/`.
+- Each route has a visual page, a script-free `accessible.html` and an `index.html.md` companion. Check both directions and the Markdown indexes at `/llms.txt` and `/llms-full.txt`. Low vision (`?view=accessible`) changes the visual page. The plain companion has its own URL.
+- Shared theme, preferences and styles live in `src/assets/`. Keep scripts and styles external. Register new public assets in `eleventy.config.js` and update the exact inventory in `tests/site-build.test.js`. Only `_site/` goes to Pages.
+
+## Tools
+
+- **Telescope calculator** uses SI units internally. Keep `src/tools/telescope-calculator/calc.js`, the chart, announcements and tool metadata consistent. Test invalid input and recovery with a reference selected.
+- **PQ monitor** renders snapshots from `src/_data/pq-monitor/`. The [weekly workflow](.github/workflows/verify-pq-monitor.yml) runs live checks and proposes changes to `dev`. Even `--dry-run` contacts outside services. Use the offline tests for routine changes. See the [monitor plan](plans/PQ-MONITOR.md) for collection and diagnostic checksums.
+- **Slide rule** uses `rule669.js` for the K&E 4181-3 faces. The parser and planner supply stages to the renderer and timeline. See the [instrument notes](plans/ISSUES.md) for scale layout and the [tutorial brief](plans/SLIDE-RULE-TUTORIAL.md) for lessons. Edit `src/tools/slide-rule/tutorial/lessons.md` for all three tutorial views.
+
+## Release and handoff
+
+The [Pages workflow](.github/workflows/pages.yml) tests PRs. A push or manual deployment on `main` can publish and then sync Standard.site records. Keep stable record keys. Local builds write `.cache/standard-site-manifest.json` outside the public site. A build does not sync records.
+
+On 2027-01-01, `codex-site-review` passed 360 tests and local Chromium checks for the [six P0 fixes](plans/PHASE-6.md). No deployment or live collection ran. Next open item is SITE-T7. The simulator still needs mobile layout and physical touch checks. The tutorial closing link awaits live verification.

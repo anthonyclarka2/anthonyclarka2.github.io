@@ -144,6 +144,42 @@ test('every accessible.html is zero-JS, semantic, and paired with index.html and
   }
 });
 
+test('each plain tool link identifies its own overview', () => {
+  const home = fs.readFileSync(path.join(SITE_DIR, 'accessible.html'), 'utf8').replaceAll('&amp;', '&');
+  const { tools } = require('../src/_data/landing.json');
+  for (const tool of tools) {
+    const row = home.split('<li>').find((li) => li.includes('href="' + tool.href + '"'));
+    assert.ok(row?.includes('href="' + tool.href + 'accessible.html"'), tool.title);
+    assert.ok(row.includes('aria-label="Accessible overview for ' + tool.title + '"'));
+  }
+});
+
+test('local links, fragments, companion pairs and plain home destinations resolve', () => {
+  const files = new Set(walkFiles(SITE_DIR));
+  for (const file of files) {
+    if (!file.endsWith('.html')) continue;
+    const html = fs.readFileSync(path.join(SITE_DIR, file), 'utf8');
+    const base = new URL(file, 'https://www.jarvisclark.com/');
+    const footer = html.match(/<footer\b[^>]*>[\s\S]*?<a href="([^"]+)"/);
+    const twin = file.endsWith('accessible.html') ? 'index.html' : 'accessible.html';
+    const target = new URL(footer[1], base).pathname.replace(/\/$/, '/index.html');
+    assert.equal(target, new URL(twin, base).pathname, file);
+    for (const [, href, text] of html.matchAll(/<a\b[^>]*\bhref="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)) {
+      const url = new URL(href, base);
+      if (url.origin !== base.origin) continue;
+      const dest = url.pathname.slice(1) + (url.pathname.endsWith('/') ? 'index.html' : '');
+      assert.ok(files.has(dest), file + ' -> ' + dest);
+      if (url.hash) {
+        const id = decodeURIComponent(url.hash.slice(1));
+        assert.ok(fs.readFileSync(path.join(SITE_DIR, dest), 'utf8').includes('id="' + id + '"'), href);
+      }
+      if (/^(Accessible home|Plain home|Return to accessible home)$/i.test(text.trim())) {
+        assert.equal(dest, 'accessible.html', file);
+      }
+    }
+  }
+});
+
 test('pq-monitor enforces connect-src none and zero runtime fetch() and includes all 5 domains', () => {
   const html = fs.readFileSync(path.join(SITE_DIR, 'pq-monitor/index.html'), 'utf8').replaceAll('&amp;', '&');
   assert.match(html, /connect-src 'none'/);
@@ -153,6 +189,11 @@ test('pq-monitor enforces connect-src none and zero runtime fetch() and includes
   const accHtml = fs.readFileSync(path.join(SITE_DIR, 'pq-monitor/accessible.html'), 'utf8').replaceAll('&amp;', '&');
   const md = fs.readFileSync(path.join(SITE_DIR, 'pq-monitor/index.html.md'), 'utf8');
   const dataJs = fs.readFileSync(path.join(SITE_DIR, 'pq-monitor/status-data.js'), 'utf8');
+  for (const report of [accHtml, md, dataJs]) {
+    for (const row of require('../src/_data/pqMonitor.js')().domains.email.domains) {
+      assert.ok(report.includes(row.labels.dmarc), 'missing DMARC policy for ' + row.domain);
+    }
+  }
   for (const domainTitle of ['Git, SSH & YubiKey', 'TLS / HTTPS', 'DNS', 'Email', 'Messaging & VPNs']) {
     assert.ok(html.includes(domainTitle), `index.html missing ${domainTitle}`);
     assert.ok(accHtml.includes(domainTitle), `accessible.html missing ${domainTitle}`);

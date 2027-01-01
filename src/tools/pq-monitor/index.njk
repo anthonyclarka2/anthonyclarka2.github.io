@@ -148,13 +148,26 @@ eleventyComputed:
                 Web browsers cannot open raw TCP port 22 to inspect SSH <code>KEXINIT</code> banners,
                 invoke local <code>/usr/bin/ssh</code>, <code>/opt/homebrew/bin/ssh</code>, or <code>gpg-agent</code>,
                 or query a YubiKey OpenPGP smart card applet without explicit host-side tooling.
-                This site pairs a weekly GitHub Actions SSH &amp; documentation verifier with an optional
-                read-only local script you can run on macOS.
+                The optional Mac diagnostic runs <code>ssh -V</code>, <code>ssh -Q key</code> and
+                <code>ssh -Q kex</code> for system and Homebrew SSH. It checks the Apple SSH configuration
+                and runs <code>gpg --version</code> and <code>gpg --with-colons --list-config pubkeyname</code>
+                if available. Local tools can start helpers and update files.
               </p>
-              <p><strong>1. Run the read-only local audit (no network, no private key access):</strong></p>
-              <pre class="code-box">curl -fsSL https://jarvisclark.com/pq-monitor/check-pq.sh | sh</pre>
-              <p>Or locally from this repository: <code>sh src/tools/pq-monitor/check-pq.sh</code> (<a href="check-pq.sh" target="_blank" rel="noopener noreferrer">view check-pq.sh ↗</a>).</p>
-              <label for="audit-json-input"><strong>2. Paste the JSON output below to overlay your Mac's actual status:</strong></label>
+              {% set revision = pqMonitor.auditRevision or 'main' %}
+              {% set repo = 'https://github.com/anthonyclarka2/anthonyclarka2.github.io/blob/' + revision %}
+              <ol>
+                <li>Save <a href="{% if pqMonitor.auditRevision %}https://raw.githubusercontent.com/anthonyclarka2/anthonyclarka2.github.io/{{ revision }}/src/tools/pq-monitor/check-pq.sh{% else %}./check-pq.sh{% endif %}" download="check-pq.sh">check-pq.sh</a> in an empty directory.</li>
+                <li>In that directory, run <code>shasum -a 256 check-pq.sh</code>.
+                  Compare the result with the <a href="{{ repo }}/scripts/check-pq.sha256">checksum in the official GitHub repository</a>.
+                  Verify the repository owner and revision independently. Stop on any mismatch.
+                  <pre class="code-box">{{ pqMonitor.auditDigest }}</pre>
+                </li>
+                <li>Inspect the saved file with <code>less check-pq.sh</code> and compare it to the
+                  <a href="{{ repo }}/src/tools/pq-monitor/check-pq.sh">source on GitHub</a>.</li>
+                <li>Only if you trust the file, run <code>sh check-pq.sh</code>.
+                  To also run <code>gpg --card-status</code>, use <code>sh check-pq.sh --card</code> instead.</li>
+              </ol>
+              <label for="audit-json-input"><strong>Review the JSON before pasting it here to update the diagram.</strong></label>
               <textarea id="audit-json-input" class="audit-input" placeholder='{"macosOpenSsh": ...}'></textarea>
               <div class="audit-actions">
                 <button type="button" id="apply-audit-btn" class="btn btn-primary">Apply local audit JSON</button>

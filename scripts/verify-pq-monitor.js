@@ -254,11 +254,12 @@ async function verifyEmailDomain(manifest, validators) {
     }
   }
   for (const d of domainResults) {
-    if (d.ok) {
-      process.stdout.write(`[email] DNS OK: ${d.id} (mx=${d.primaryMx || 'none'}, mta-sts=${d.mtaStsEnabled}, dane=${d.daneSupported}, dmarc=${d.dmarcEnforced})\n`);
-    } else {
+    const missing = Object.keys(d.evidence).filter((key) => d.evidence[key] === undefined);
+    if (missing.length) {
       probeFailures += 1;
-      process.stderr.write(`[email] DNS WARN: ${d.id}\n`);
+      process.stderr.write(`[email] Policy unknown for ${d.id}: ${missing.join(', ')}\n`);
+    } else {
+      process.stdout.write(`[email] Policy checked: ${d.id}\n`);
     }
   }
 
@@ -274,7 +275,8 @@ async function verifyEmailDomain(manifest, validators) {
 
   return {
     next: reconcileEmailStatus(manifest, domainMap, endpointMap),
-    allLiveProbesFailed: (manifest.endpoints || []).length > 0 && epSuccesses === 0,
+    allLiveProbesFailed: (endpointResults.length > 0 && epSuccesses === 0) ||
+      (domainResults.length > 0 && !domainResults.some((d) => d.ok)),
     probeFailures,
     docFailures,
   };
@@ -298,7 +300,7 @@ async function verifyMessagingDomain(manifest, validators) {
 
   return {
     next: reconcileMessagingStatus(manifest, linkMap),
-    allLiveProbesFailed: false,
+    allLiveProbesFailed: linkResults.length > 0 && linkResults.every((r) => !r.ok),
     probeFailures: 0,
     docFailures,
   };
@@ -327,7 +329,7 @@ function parseArgs(argv) {
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
-  const domainOrder = ['git', 'tls', 'dns', 'email', 'messaging'];
+  const domainOrder = Object.keys(DOMAIN_VERIFIERS);
   const selected = args.domain === 'all' ? domainOrder : [args.domain];
 
   const validators = loadValidators();
@@ -336,33 +338,19 @@ async function main() {
   let hardFailure = false;
 
   for (const dom of selected) {
-    const filePath = path.join(DATA_DIR, `${dom}.json`);
-    if (!fs.existsSync(filePath)) {
-      if (args.domain !== 'all') {
-        process.stderr.write(`Unknown or unimplemented domain "${dom}" (${filePath} not found)\n`);
-        process.exitCode = 1;
-        return;
+    const incomplete = () => process.stderr.write(`Incomplete verification for ${dom}\n`);
+    process.once('beforeExit', incomplete);
+    try {
+      if (!domainOrder.includes(dom)) throw new Error('Unknown domain');
+      const filePath = path.join(DATA_DIR, `${dom}.json`);
+      const current = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+      const res = await DOMAIN_VERIFIERS[dom](current, validators);
+      if (!res?.next) throw new Error('No result returned');
+      if (res.allLiveProbesFailed) throw new Error('All probes failed. Keeping the previous snapshot.');
+      if (semanticEqual(current, res.next)) {
+        process.stdout.write(`[${dom}] No semantic PQ status changes.\n`);
+        continue;
       }
-      continue;
-    }
-
-    const verifier = DOMAIN_VERIFIERS[dom];
-    if (!verifier) {
-      process.stderr.write(`No verifier registered for domain "${dom}"\n`);
-      continue;
-    }
-
-    const current = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-    const res = await verifier(current, validators);
-
-    if (res.allLiveProbesFailed) {
-      hardFailure = true;
-      process.stderr.write(`[${dom}] ERROR: all live probes failed.\n`);
-    }
-
-    const changed = !semanticEqual(current, res.next);
-    if (changed) {
-      semanticChanged = true;
       res.next.lastChanged = today;
       if (args.write && !args.dryRun) {
         fs.writeFileSync(filePath, JSON.stringify(res.next, null, 2) + '\n', 'utf8');
@@ -370,8 +358,12 @@ async function main() {
       } else {
         process.stdout.write(`[${dom}] Semantic change detected (dry-run; not written)\n`);
       }
-    } else {
-      process.stdout.write(`[${dom}] No semantic PQ status changes.\n`);
+      semanticChanged = true;
+    } catch (error) {
+      hardFailure = true;
+      process.stderr.write(`[${dom}] ERROR: ${error.message}\n`);
+    } finally {
+      process.off('beforeExit', incomplete);
     }
   }
 
@@ -380,13 +372,15 @@ async function main() {
   }
   process.stdout.write(`SEMANTIC_CHANGED=${semanticChanged}\n`);
 
-  if (hardFailure) {
-    process.exitCode = 1;
-  }
+  return hardFailure ? 1 : 0;
 }
 
 if (require.main === module) {
-  main();
+  // A pending Promise alone cannot keep Node alive. Only a completed run can succeed.
+  process.exitCode = 1;
+  main().then((code) => { process.exitCode = code; }).catch((error) => {
+    process.stderr.write(`Verification failed: ${error.message}\n`);
+  });
 }
 
 module.exports = {

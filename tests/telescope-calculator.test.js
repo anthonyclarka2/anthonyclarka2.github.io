@@ -11,6 +11,77 @@ const CALC_HTML_PATH = path.resolve(SITE_DIR, 'telescope-calculator/index.html')
 const CALC_CSS_PATH = path.resolve(SITE_DIR, 'telescope-calculator/calc.css');
 const CALC_JS_PATH = path.resolve(SITE_DIR, 'telescope-calculator/calc.js');
 
+// Exercise the published input handlers with a deadline even if a grid loop regresses.
+function calculator() {
+  const vm = require('node:vm');
+  const fields = {};
+  function element() {
+    return {
+      validity: {}, value: '', textContent: '',
+      appendChild() {},
+      addEventListener(type, fn) { this[type] = fn; },
+      setAttribute(name, value) { this[name] = value; },
+      removeAttribute(name) { delete this[name]; },
+    };
+  }
+  const document = {
+    ...element(),
+    createElement: element,
+    getElementById(id) { return (fields[id] ??= element()); },
+  };
+  const defaults = {
+    dist: '1', 'dist-u': 'au', wl: '550', 'wl-u': 'nm', dia: '8', 'dia-u': 'm',
+    ntel: '4', sep: '50', 'sep-u': 'm', criterion: '1.22', refsel: '0',
+  };
+  for (const [id, value] of Object.entries(defaults)) document.getElementById(id).value = value;
+  document.getElementById('ifon').checked = true;
+  const context = vm.createContext({ document, fields, setTimeout: (fn) => fn(), clearTimeout() {} });
+  vm.runInContext(fs.readFileSync(CALC_JS_PATH, 'utf8'), context);
+  document.DOMContentLoaded();
+  return {
+    fields,
+    input(id, value) {
+      fields[id].value = value;
+      context.id = id;
+      vm.runInContext('fields[id].input()', context, { timeout: 500 });
+    },
+  };
+}
+
+test('invalid lengths clear the plot, report an error and recover with or without a reference', () => {
+  for (const ref of ['0', '4.5']) {
+    const { fields, input } = calculator();
+    input('refsel', ref);
+    for (const [id, value] of [['wl', '0'], ['wl', '1e-320'], ['dist', '0'], ['dist', '1e308'], ['wl', '1e308']]) {
+      input(id, value);
+      assert.equal(fields.err.hidden, false, id + value);
+      assert.match(fields.err.textContent, /positive|range/i);
+      assert.doesNotMatch(fields['chart-plot'].innerHTML, /path|Infinity|NaN/);
+      input(id, id === 'wl' ? '550' : '1');
+      assert.equal(fields.err.hidden, true);
+      assert.match(fields['chart-plot'].innerHTML, /chart-curve-single/);
+    }
+  }
+});
+
+test('distance units, reference distance and dish areas agree with the selected controls', () => {
+  const { fields, input } = calculator();
+  for (const [unit, label] of [['lm', 'light-min'], ['lh', 'light-hr'], ['au', 'AU']]) {
+    input('dist-u', unit);
+    assert.ok(fields['single-sub'].textContent.includes('at 1 ' + label));
+    assert.ok(fields.announce.textContent.includes('(1 ' + label + ')'));
+  }
+  input('refsel', '4.5');
+  assert.match(fields['chart-desc'].textContent, /Car 4\.5 m.*53\.65 Mm/);
+  assert.match(fields.cards.innerHTML, /per dish.*50\.27.*array.*201\.1/i);
+  input('ntel', '2');
+  assert.match(fields.note.innerHTML, /100\.5 m²/);
+  assert.match(fields.announce.textContent, /100\.5 m²/);
+  fields.ifon.checked = false;
+  input('ifon', 'off');
+  assert.doesNotMatch(fields.cards.innerHTML, /100\.5/);
+});
+
 test('telescope calculator index.html enforces strict CSP and zero inline styles or scripts', () => {
   const html = fs.readFileSync(CALC_HTML_PATH, 'utf8');
 
@@ -101,4 +172,7 @@ test('computeResolution, fmtLen, sig, and decadeLabel compute exact Rayleigh val
   assert.equal(sig(18.75, 4), '18.75');
   assert.equal(fmtLen(1500), '1.5 km');
   assert.equal(decadeLabel(3), '1 km');
+  assert.equal(decadeLabel(-6), '1 µm');
+  assert.equal(decadeLabel(-9), '1 nm');
+  assert.equal(decadeLabel(-12), '1 pm');
 });
