@@ -27,6 +27,20 @@ function buildKexInitPacket(kexList, hostKeyList) {
   return Buffer.concat([header, payload, Buffer.alloc(paddingLen)]);
 }
 
+test('a fragmented banner and SSH packet complete before close', async (t) => {
+  const socket = new (require('node:events').EventEmitter)();
+  socket.destroy = t.mock.fn();
+  t.mock.method(require('node:net'), 'connect', () => socket);
+  const pending = require('../../scripts/pq-probes/ssh-kex.js').probeSshHost('example.test');
+  const packet = buildKexInitPacket(['curve25519-sha256'], ['ssh-ed25519']);
+  for (const byte of Buffer.concat([Buffer.from('SSH-2.0-example\r\n'), packet])) {
+    socket.emit('data', Buffer.from([byte]));
+  }
+  socket.emit('close');
+  assert.equal((await pending).ok, true);
+  assert.equal(socket.destroy.mock.callCount(), 1);
+});
+
 test('parseKexInit extracts PQ KEX and PQ host key algorithms', () => {
   const pkt = buildKexInitPacket(
     ['mlkem768x25519-sha256', 'curve25519-sha256'],

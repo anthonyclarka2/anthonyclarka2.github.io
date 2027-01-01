@@ -23,7 +23,7 @@
     <header>
       <nav class="plain-nav" aria-label="Page navigation">
         {%- for item in plainNav %}
-        <a href="{{ item.href }}">{{ item.label }}</a>
+        <a href="{% if item.fromRoot %}{{ assetPrefix }}{% endif %}{{ item.href }}">{{ item.label }}</a>
         {%- endfor %}
       </nav>
     </header>

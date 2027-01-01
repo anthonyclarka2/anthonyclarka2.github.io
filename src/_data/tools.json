@@ -102,7 +102,7 @@
         "items": [
           "Remote Git host selector (GitHub, Tangled.org, GitLab, Codeberg, Bitbucket Cloud, SourceHut)",
           "Interactive architecture diagram and Screen Reader & Low-Vision linearized flow",
-          "Optional local macOS audit JSON overlay via read-only check-pq.sh"
+          "Optional macOS diagnostic overlay. Verify the checksum on GitHub and inspect check-pq.sh before use. Card inspection requires --card."
         ]
       },
       {

@@ -154,6 +154,10 @@ The current CSP sets `img-src 'none'`. Inline article SVGs at build time via a c
 
 ---
 
+### Phase 6. Site review and repairs
+
+The [review backlog](PHASE-6.md) records the 2027-01-01 findings against `dev` at `c74855f`. SITE-T1 through SITE-T6 passed local verification on `codex-site-review`. SITE-T7 starts the next repair cycle with telescope and array models.
+
 ## 6. Locked Decisions
 
 1. **Retire `docs/` in Phase 1:** Committed `docs/` is removed once Phase 1 parity passes; CI-built `_site/` is the sole published output.

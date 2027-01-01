@@ -143,7 +143,7 @@ eleventyComputed:
             <th scope="col">Provider</th>
             <th scope="col">Primary MX</th>
             <th scope="col">MTA-STS</th>
-            <th scope="col">DANE / TLSA</th>
+            <th scope="col">Primary MX TLSA</th>
             <th scope="col">DMARC</th>
           </tr>
         </thead>
@@ -151,10 +151,10 @@ eleventyComputed:
           {%- for d in pqMonitor.domains.email.domains %}
           <tr>
             <th scope="row">{{ d.name }} (<code>{{ d.domain }}</code>)</th>
-            <td><code>{{ d.primaryMx }}</code></td>
-            <td>{% if d.mtaSts %}Yes{% else %}No{% endif %}</td>
-            <td>{% if d.daneTlsa %}Yes{% else %}No{% endif %}</td>
-            <td>{% if d.dmarc %}Yes{% else %}No{% endif %}</td>
+            <td>{{ d.labels.mx }}</td>
+            <td>{{ d.labels.mtaSts }}</td>
+            <td>{{ d.labels.tlsa }}</td>
+            <td>{{ d.labels.dmarc }}</td>
           </tr>
           {%- endfor %}
         </tbody>

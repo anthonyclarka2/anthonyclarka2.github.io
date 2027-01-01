@@ -41,6 +41,27 @@ function buildMockServerHello({ groupId, cipher = 0x1301, hrr = false }) {
   return rec;
 }
 
+test('fragmented SMTP replies wait for a complete final line before TLS', async (t) => {
+  const socket = new (require('node:events').EventEmitter)();
+  socket.destroy = t.mock.fn();
+  socket.write = t.mock.fn();
+  t.mock.method(require('node:net'), 'connect', () => socket);
+  const pending = require('../../scripts/pq-probes/tls-kex.js').probeTlsEndpoint({
+    host: 'example.test', starttls: 'smtp',
+  });
+  socket.emit('data', Buffer.from('220 OK\r\n'));
+  socket.emit('data', Buffer.from('250-hello\r\n250 STAR'));
+  assert.equal(socket.write.mock.callCount(), 1);
+  socket.emit('data', Buffer.from('TTLS\r\n'));
+  socket.emit('data', Buffer.from('220 OK\r\n'));
+  const record = buildMockServerHello({ groupId: 0x001d });
+  socket.emit('data', record.subarray(0, 4));
+  socket.emit('data', record.subarray(4));
+  socket.emit('close');
+  assert.equal((await pending).ok, true);
+  assert.equal(socket.destroy.mock.callCount(), 1);
+});
+
 test('buildClientHello produces valid TLS 1.3 ClientHello with X25519MLKEM768', () => {
   const pkt = buildClientHello({ serverName: 'example.com' });
   assert.equal(pkt[0], 0x16);

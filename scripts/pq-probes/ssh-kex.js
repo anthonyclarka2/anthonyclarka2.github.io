@@ -1,6 +1,7 @@
 'use strict';
 
 const net = require('node:net');
+const { watchProbe } = require('./socket.js');
 const { fetchPolite } = require('./polite.js');
 
 const PQ_KEX_RE = /mlkem|sntrup|kyber/i;
@@ -58,20 +59,12 @@ function probeSshHost(host, timeoutMs = 6000) {
     const socket = net.connect({ host, port: 22, timeout: timeoutMs });
     let buf = Buffer.alloc(0);
     let banner = '';
-    let settled = false;
-
-    function done(result) {
-      if (settled) return;
-      settled = true;
-      socket.destroy();
-      resolve(result);
-    }
 
     socket.on('connect', () => {
       socket.write('SSH-2.0-jarvisclark-pq-monitor\r\n');
     });
 
-    socket.on('data', (chunk) => {
+    const done = watchProbe(socket, timeoutMs, (result) => resolve({ host, ...result }), (chunk) => {
       buf = Buffer.concat([buf, chunk]);
       if (!banner) {
         const nl = buf.indexOf('\n');
@@ -83,17 +76,9 @@ function probeSshHost(host, timeoutMs = 6000) {
         const packetLen = buf.readUInt32BE(0);
         if (buf.length >= 4 + packetLen) {
           const parsed = parseKexInit(buf);
-          done({ host, banner, ...parsed });
+          done({ banner, ...parsed });
         }
       }
-    });
-
-    socket.on('timeout', () => {
-      done({ host, ok: false, error: 'SSH connection timed out' });
-    });
-
-    socket.on('error', (err) => {
-      done({ host, ok: false, error: err.code || err.message });
     });
   });
 }

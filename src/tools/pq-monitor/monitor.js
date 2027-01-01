@@ -438,10 +438,10 @@
 
     const domainRows = (email.domains || []).map((d) => `<tr>
   <th scope="row">${escapeHtml(d.name)} (<code>${escapeHtml(d.domain)}</code>) <span class="method-badge">${escapeHtml(d.verificationMethod)}</span></th>
-  <td><code>${escapeHtml(d.primaryMx || '—')}</code></td>
-  <td>${statusPill(d.mtaSts, 'Yes', 'No')}</td>
-  <td>${statusPill(d.daneTlsa, 'Yes', 'No')}</td>
-  <td>${statusPill(d.dmarc, 'Yes', 'No')}</td>
+  <td>${escapeHtml(d.labels.mx)}</td>
+  <td>${escapeHtml(d.labels.mtaSts)}</td>
+  <td>${escapeHtml(d.labels.tlsa)}</td>
+  <td>${escapeHtml(d.labels.dmarc)}</td>
 </tr>`).join('');
 
     const epRows = endpoints.map((ep) => `<tr>
@@ -497,7 +497,7 @@
                   <th scope="col">Provider</th>
                   <th scope="col">Primary MX</th>
                   <th scope="col">MTA-STS</th>
-                  <th scope="col">DANE / TLSA</th>
+                  <th scope="col">Primary MX TLSA</th>
                   <th scope="col">DMARC</th>
                 </tr>
               </thead>

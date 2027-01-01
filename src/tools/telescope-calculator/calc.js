@@ -42,22 +42,8 @@
     return isFinite(v) && v > 0 ? sig(v, 4) : '—';
   }
 
-  var DECADES = [
-    [12, 'Tm'],
-    [9, 'Gm'],
-    [6, 'Mm'],
-    [3, 'km'],
-    [0, 'm'],
-    [-3, 'mm'],
-    [-6, 'nm'],
-    [-9, 'pm'],
-  ];
-
   function decadeLabel(e) {
-    for (var i = 0; i < DECADES.length; i++) {
-      if (e >= DECADES[i][0]) return sig(Math.pow(10, e - DECADES[i][0]), 4) + ' ' + DECADES[i][1];
-    }
-    return sig(Math.pow(10, e + 9), 4) + ' nm';
+    return e < -18 || e > 15 ? '1e' + e + ' m' : fmtLen(Math.pow(10, e));
   }
 
   function fmtLen(x) {
@@ -133,6 +119,7 @@
     var n = Math.max(2, Math.round(opts.n));
     var s = opts.s;
     var B = (n - 1) * s;
+    var dishArea = Math.PI * Math.pow(D / 2, 2);
 
     return {
       d: d,
@@ -143,6 +130,8 @@
       n: n,
       s: s,
       B: B,
+      dishArea: dishArea,
+      arrayArea: n * dishArea,
       th1: D > 0 ? (k * lam) / D : NaN,
       sz1: D > 0 ? ((k * lam) / D) * d : NaN,
       th2: B > 0 ? (k * lam) / B : NaN,
@@ -168,14 +157,14 @@
     };
     var unreadable = [];
 
-    function num(id, fallback) {
+    function num(id, scale) {
       var el = $(id);
       var raw = el.value;
-      var v = parseFloat(raw);
+      var v = parseFloat(raw) * (scale || 1);
       var ok =
         raw.trim() !== '' &&
         isFinite(v) &&
-        v >= 0 &&
+        (id === 'dist' || id === 'wl' ? v > 0 : v >= 0) &&
         !el.validity.rangeUnderflow &&
         !el.validity.rangeOverflow;
       if (ok) {
@@ -184,18 +173,18 @@
         el.setAttribute('aria-invalid', 'true');
         unreadable.push(id);
       }
-      return ok ? v : fallback;
+      return ok ? v : NaN;
     }
 
     function read() {
       return computeResolution({
-        d: num('dist', 1) * DIST[$('dist-u').value].m,
-        lam: num('wl', 550) * WL[$('wl-u').value],
-        D: num('dia', 8) * DIA[$('dia-u').value],
+        d: num('dist', DIST[$('dist-u').value].m),
+        lam: num('wl', WL[$('wl-u').value]),
+        D: num('dia', DIA[$('dia-u').value]),
         k: parseFloat($('criterion').value),
         on: $('ifon').checked,
-        n: num('ntel', 2),
-        s: num('sep', 1) * SEP[$('sep-u').value],
+        n: num('ntel'),
+        s: num('sep', SEP[$('sep-u').value]),
       });
     }
 
@@ -243,7 +232,7 @@
       { t: '(none)', v: 0 },
       { t: 'Fingernail 1 cm', v: 0.01 },
       { t: 'Golf ball', v: 0.0427 },
-      { t: 'Car 4 m', v: 4.5 },
+      { t: 'Car 4.5 m', v: 4.5 },
       { t: 'Football pitch', v: 105 },
       { t: 'Statue of Unity 179 m', v: 179 },
       { t: 'Everest 8849 m', v: 8849 },
@@ -279,6 +268,11 @@
     var announceTimer = null;
     var booted = false;
 
+    function targetDistance(st) {
+      var unit = DIST[$('dist-u').value];
+      return sig(st.d / unit.m, 4) + ' ' + unit.label;
+    }
+
     function announce(st) {
       /* Stay silent on opening paint so live regions do not speak unrequested. */
       if (!booted) {
@@ -289,45 +283,22 @@
       announceTimer = setTimeout(function () {
         announceTimer = null;
         var said = [];
-        if (unreadable.length) {
-          said.push(
-            'Cannot read ' +
-              unreadable
-                .map(function (id) {
-                  return FIELD_NAMES[id] || id;
-                })
-                .join(', ') +
-              '. The figures shown are from the last readable values.'
-          );
-        } else {
-          if (st.D > 0) {
-            said.push(
-              'Single telescope resolves ' +
-                fmtLen(st.sz1) +
-                ' at ' +
-                fmtLen(st.d) +
-                ' (' +
-                sig(st.d / AU, 4) +
-                ' ' +
-                DIST[$('dist-u').value].label +
-                ').'
-            );
-          }
-          if (st.on && st.B > 0) {
-            said.push(
-              'Interferometer resolves ' +
-                fmtLen(st.sz2) +
-                (st.D > 0 ? ', ' + sig(st.sz1 / st.sz2, 3) + ' times finer than the single dish.' : '.')
-            );
-          }
-          if (!anyInstrument(st)) said.push('No valid instrument.');
+        if (st.D > 0) {
+          said.push('Single telescope resolves ' + fmtLen(st.sz1) + ' at ' + fmtLen(st.d) + ' (' + targetDistance(st) + ').');
         }
+        if (st.on && st.B > 0) {
+          if (st.D > 0) said.push('Total collecting area for ' + st.n + ' dishes: ' + sig(st.arrayArea, 4) + ' m².');
+          said.push(
+            'Interferometer resolves ' + fmtLen(st.sz2) +
+            (st.D > 0 ? ', ' + sig(st.sz1 / st.sz2, 3) + ' times finer than the single dish.' : '.')
+          );
+        }
+        if (!anyInstrument(st)) said.push('No valid instrument.');
         $('announce').textContent = said.join(' ');
       }, 400);
     }
 
     function draw(st) {
-      st = st || read();
       var W = 820;
       var H = 430;
       var M = { t: 16, r: 46, b: 46, l: 76 };
@@ -357,8 +328,6 @@
         if (isFinite(pt.y1)) vals.push(pt.y1);
         if (isFinite(pt.y2)) vals.push(pt.y2);
       });
-      if (refV > 0) vals.push(refV);
-
       if (!vals.length) {
         $('chart-plot').innerHTML =
           '<rect class="chart-bg" x="76" y="16" width="698" height="368"/>' +
@@ -370,6 +339,7 @@
         return;
       }
 
+      if (refV > 0) vals.push(refV);
       var yMin = Math.min.apply(null, vals);
       var yMax = Math.max.apply(null, vals);
       var lo = Math.log10(yMin);
@@ -378,6 +348,10 @@
       var ly0 = lo - pad;
       var ly1 = hi + pad;
       if (ly1 - ly0 < 1.2) ly1 = ly0 + 1.2;
+      if (!Number.isFinite(ly0) || !Number.isFinite(ly1) || ly1 - ly0 > 800) {
+        showInvalid('Chart values are outside the supported range.');
+        return;
+      }
 
       function X(val) {
         return M.l + ((val - lx0) / (lx1 - lx0)) * pw;
@@ -389,7 +363,7 @@
       var s = [];
       s.push('<rect class="chart-bg" x="' + M.l + '" y="' + M.t + '" width="' + pw + '" height="' + ph + '"/>');
 
-      for (var e = Math.ceil(ly0); e <= Math.floor(ly1); e++) {
+      for (var e = Math.ceil(ly0), ticks = 0; e <= Math.floor(ly1) && ticks < 801; e++, ticks++) {
         var y = Y(e);
         s.push('<line class="chart-grid" x1="' + M.l + '" y1="' + y.toFixed(1) + '" x2="' + (M.l + pw) + '" y2="' + y.toFixed(1) + '"/>');
         s.push('<text class="chart-label" x="' + (M.l - 9) + '" y="' + (y + 4).toFixed(1) + '" text-anchor="end">' + decadeLabel(e) + '</text>');
@@ -468,7 +442,7 @@
         desc.push(
           'A horizontal reference bar marks ' +
             rlab +
-            (st.D > 0 ? ', which the single telescope can just resolve at ' + fmtLen((refV * st.D) / (st.k * st.lam) / AU) + '.' : ', outside the plotted range.')
+            (st.D > 0 ? ', which the single telescope can just resolve at ' + fmtLen(refV / st.th1) + '.' : '.')
         );
       } else if (refV > 0) {
         desc.push('The selected reference object lies outside the plotted range.');
@@ -476,10 +450,22 @@
       $('chart-desc').textContent = desc.join(' ');
     }
 
+    function showInvalid(message) {
+      clearTimeout(announceTimer);
+      $('announce').textContent = '';
+      $('err').hidden = false;
+      $('err').textContent = message;
+      $('arr-big').hidden = $('leg-array').hidden = true;
+      ['single-val', 'single-tag', 'single-sub', 'cards', 'note', 'chart-plot',
+        'dist-m', 'wl-m', 'dia-m', 'sep-m', 'ntel-m'].forEach(function (id) {
+        $(id).innerHTML = '';
+      });
+      $('chart-desc').textContent = message;
+    }
+
     function render() {
       unreadable = [];
       var st = read();
-      var dUnit = DIST[$('dist-u').value].label;
 
       var msg = unreadable.length
         ? 'Cannot read ' +
@@ -490,10 +476,18 @@
             .join(', ') +
           '. Enter a positive number in the field marked in red.'
         : '';
-      if ($('err').textContent !== msg) {
-        $('err').textContent = msg;
-        $('err').hidden = !msg;
+      if (msg) return showInvalid(msg);
+      function validCurve(angle, size) {
+        return size > 0 && Number.isFinite(size) && angle > 0 &&
+          Number.isFinite(angle * 1000 * AU) && Number.isFinite(1 / angle);
       }
+      if ((st.D > 0 && (!validCurve(st.th1, st.sz1) || !Number.isFinite(st.dishArea) || st.dishArea === 0 ||
+          (st.on && !Number.isFinite(st.arrayArea)))) ||
+          (st.on && st.B > 0 && !validCurve(st.th2, st.sz2))) {
+        return showInvalid('Results are outside the supported range. Adjust the input values.');
+      }
+      $('err').textContent = '';
+      $('err').hidden = true;
 
       $('dist-m').textContent = fmtLen(st.d) + ' · ' + fmtTime(st.d / C) + ' lt';
       $('wl-m').textContent = fmtLen(st.lam);
@@ -508,9 +502,7 @@
         'θ = ' +
         fmtAngle(st.th1) +
         '   ·   at ' +
-        sig(st.d / AU, 4) +
-        ' ' +
-        dUnit +
+        targetDistance(st) +
         '   ·   k·λ·L/D = ' +
         sig(st.k, 3) +
         ' × ' +
@@ -544,8 +536,11 @@
       html += card('Max baseline B', st.B > 0 ? fmtLen(st.B) : '—', '');
       html += card('Array θ', st.on ? num4(st.th2) : '—', st.on ? 'rad' : '');
       html += card('Max source size', st.on ? num4(st.s > 0 ? st.lam / st.s : NaN) : '—', st.on ? 'rad (λ/s)' : '');
-      html += card('Collecting area π(D/2)²', st.D > 0 ? sig(Math.PI * Math.pow(st.D / 2, 2), 4) : '—', 'm²');
-      if (st.on && st.B > 0) html += card('Gain vs single', sig(st.sz1 / st.sz2, 4), '×');
+      html += card('Collecting area per dish', st.D > 0 ? sig(st.dishArea, 4) : '—', 'm²');
+      if (showArray && st.D > 0) {
+        html += card('Total array area', sig(st.arrayArea, 4), 'm²');
+        html += card('Gain vs single', sig(st.sz1 / st.sz2, 4), '×');
+      }
       $('cards').innerHTML = html;
 
       var notes = [];
@@ -561,7 +556,8 @@
       }
       if (st.on && st.B > 0) {
         var gainTxt = st.D > 0 ? ' — ' + sig(st.sz1 / st.sz2, 3) + '× the baseline gain' : '';
-        var areaTxt = st.D > 0 ? ', while collecting only π(D/2)² = ' + sig(Math.PI * Math.pow(st.D / 2, 2), 3) + ' m² of light.' : '.';
+        var areaTxt = st.D > 0 ? '. The ' + st.n + ' unobstructed dishes have a total collecting area of ' +
+          sig(st.arrayArea, 4) + ' m² (' + sig(st.dishArea, 4) + ' m² per dish).' : '.';
         notes.push(
           'The array resolves a 1 m object out to <b>' +
             fmtLen(1 / st.th2) +
@@ -632,9 +628,6 @@
         o.value = r.v;
         o.textContent = r.t;
         refSel.appendChild(o);
-      });
-      refSel.addEventListener('change', function () {
-        draw();
       });
 
       ['dist', 'dist-u', 'wl', 'wl-u', 'dia', 'dia-u', 'criterion', 'ifon', 'ntel', 'sep', 'sep-u', 'refsel'].forEach(function (id) {

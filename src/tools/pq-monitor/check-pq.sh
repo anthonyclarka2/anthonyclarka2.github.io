@@ -1,18 +1,20 @@
 #!/bin/sh
-# Read-only macOS Post-Quantum Git & OpenSSH local diagnostic script.
+# macOS Git and OpenSSH diagnostic. Pass --card to query an OpenPGP card.
 # Emits JSON to stdout for pasting into /pq-monitor/ ("Verify your Mac locally").
-# Performs zero network calls, zero file writes, and never reads private keys.
+# GnuPG and its helpers can start agents and update local state.
 
 set -eu
 
+escape_lines() {
+  LC_ALL=C tr '\000-\011\013-\037' ' ' | sed 's/\\/\\\\/g; s/"/\\"/g'
+}
+
 json_escape() {
-  printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g' | tr '\n' ' '
+  printf '%s' "$1" | escape_lines | tr '\n' ' '
 }
 
 lines_to_json_array() {
-  awk 'NF {
-    gsub(/\\/, "\\\\");
-    gsub(/"/, "\\\"");
+  escape_lines | awk 'NF {
     printf "%s\"%s\"", (n++ ? "," : ""), $0
   } END { if (!n) printf "" }'
 }
@@ -64,10 +66,18 @@ else
 fi
 
 yk_present=false
-yk_summary="No YubiKey OpenPGP card detected (or gpg-agent card-status unavailable)."
-if command -v gpg >/dev/null 2>&1 && gpg --card-status >/dev/null 2>&1; then
-  yk_present=true
-  yk_summary="YubiKey / OpenPGP smart card detected; shipping YubiKey 5 OpenPGP supports classical RSA/ECC keys only."
+yk_summary="OpenPGP card not checked. Use --card to request a check."
+if [ "$#" -gt 0 ]; then
+  if [ "$#" -ne 1 ] || [ "$1" != "--card" ]; then
+    echo "Usage: sh check-pq.sh [--card]" >&2
+    exit 2
+  fi
+  if command -v gpg >/dev/null 2>&1 && gpg --card-status >/dev/null 2>&1; then
+    yk_present=true
+    yk_summary="GnuPG detected an OpenPGP card. The model and capabilities are unknown."
+  else
+    yk_summary="Card status unavailable. Check GnuPG and the card connection."
+  fi
 fi
 
 printf '{"macosOpenSsh":%s,"homebrewOpenSsh":%s,"gnupg":%s,"yubikey":{"present":%s,"summary":"%s"}}\n' \

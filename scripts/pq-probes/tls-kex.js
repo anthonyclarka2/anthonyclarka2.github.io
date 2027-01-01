@@ -3,6 +3,7 @@
 const crypto = require('node:crypto');
 const net = require('node:net');
 const tls = require('node:tls');
+const { watchProbe } = require('./socket.js');
 
 const HRR_RANDOM_HEX = 'cf21ad74e59a6111be1d8c021e65b891c2a211167abb8c5e079e09e2c8a8339c';
 
@@ -230,14 +231,6 @@ function probeTlsEndpoint(target) {
     let tlsBuf = Buffer.alloc(0);
     let smtpStage = starttls === 'smtp' ? 'banner' : 'tls';
     let textBuf = '';
-    let settled = false;
-
-    function done(result) {
-      if (settled) return;
-      settled = true;
-      socket.destroy();
-      resolve({ host, port, servername, ...result });
-    }
 
     function sendClientHello() {
       const ch = buildClientHello({ serverName: servername, alpn });
@@ -250,10 +243,11 @@ function probeTlsEndpoint(target) {
       }
     });
 
-    socket.on('data', (chunk) => {
+    const finish = (result) => resolve({ host, port, servername, ...result });
+    const done = watchProbe(socket, timeoutMs, finish, (chunk) => {
       if (smtpStage !== 'tls') {
         textBuf += chunk.toString('utf8');
-        if (!textBuf.includes('\n')) return;
+        if (!textBuf.endsWith('\n')) return;
         const lines = textBuf.split(/\r?\n/);
         const lastComplete = lines.filter(Boolean).pop() || '';
         if (!/^\d{3} /.test(lastComplete)) return;
@@ -294,14 +288,6 @@ function probeTlsEndpoint(target) {
         }
       }
     });
-
-    socket.on('timeout', () => {
-      done({ ok: false, error: 'TLS probe timed out' });
-    });
-
-    socket.on('error', (err) => {
-      done({ ok: false, error: err.code || err.message });
-    });
   });
 }
 
@@ -322,8 +308,7 @@ function inspectTlsCertificate(target) {
         const pqCertSupported = Boolean(
           cert && cert.asn1Curve && /mldsa|slhdsa|dilithium/i.test(String(cert.asn1Curve))
         );
-        socket.end();
-        resolve({
+        done({
           ok: true,
           issuer,
           keySummary: bits ? `${keyType} (${bits}-bit)` : keyType,
@@ -331,13 +316,7 @@ function inspectTlsCertificate(target) {
         });
       }
     );
-    socket.setTimeout(timeoutMs, () => {
-      socket.destroy();
-      resolve({ ok: false, error: 'Certificate inspection timed out' });
-    });
-    socket.on('error', (err) => {
-      resolve({ ok: false, error: err.code || err.message });
-    });
+    const done = watchProbe(socket, timeoutMs, resolve);
   });
 }
 

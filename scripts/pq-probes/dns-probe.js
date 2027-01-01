@@ -25,11 +25,14 @@ async function queryDohJson(name, type, options) {
       return { ok: false, status: resp.status, answers: [] };
     }
     const json = await resp.json();
+    if (json?.TC || (json?.Answer !== undefined && !Array.isArray(json.Answer))) {
+      return { ok: false, answers: [], error: 'Incomplete DNS answer' };
+    }
     const answers = Array.isArray(json && json.Answer) ? json.Answer : [];
     return {
       ok: json && json.Status === 0,
       statusCode: json ? json.Status : null,
-      ad: Boolean(json && json.AD),
+      ad: json?.AD === true,
       answers: answers.map((a) => ({
         name: a.name,
         type: a.type,

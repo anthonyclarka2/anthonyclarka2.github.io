@@ -42,6 +42,12 @@ permalink: /pq-monitor/index.html.md
 
 ### {{ pqMonitor.domains.email.title }}
 
+| Domain | Primary MX | MTA-STS | Primary MX TLSA | DMARC |
+| --- | --- | --- | --- | --- |
+{%- for d in pqMonitor.domains.email.domains %}
+| {{ d.domain }} | {{ d.labels.mx }} | {{ d.labels.mtaSts }} | {{ d.labels.tlsa }} | {{ d.labels.dmarc }} |
+{%- endfor %}
+
 | Endpoint | Protocol | Negotiated Group | PQ KEX |
 | --- | --- | --- | --- |
 {%- for ep in pqMonitor.domains.email.endpoints %}
